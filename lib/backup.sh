@@ -38,6 +38,18 @@ GUI_TARGETS=(
   ".config/Code/User/snippets"
 )
 
+# True when a directory between $HOME and $1 is a symlink. Stow folds a missing directory into one
+# symlink to the repo, so $1 is then the repo's own file and must never be backed up or removed.
+under_symlinked_dir() {
+  local dir
+  dir="$(dirname "$1")"
+  while [ "$dir" != "$HOME" ] && [ "$dir" != "/" ] && [ "$dir" != "." ]; do
+    [ -L "$dir" ] && return 0
+    dir="$(dirname "$dir")"
+  done
+  return 1
+}
+
 backup_dest_for() {
   local dest="$1"
   local rel

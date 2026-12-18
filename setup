@@ -180,6 +180,7 @@ else
 
   for pair in "${CORE_LINKS[@]}"; do
     target="$HOME/${pair#*|}"
+    under_symlinked_dir "$target" && continue # folded by Stow: the target is the repo's own file
     if [ -L "$target" ]; then
       rm "$target" # Safely remove old symlinks
     elif [ -f "$target" ] || [ -d "$target" ]; then
@@ -189,6 +190,7 @@ else
 
   for rel in "${GUI_TARGETS[@]}"; do
     target="$HOME/$rel"
+    under_symlinked_dir "$target" && continue # folded by Stow, see above
     if [ -L "$target" ]; then
       rm "$target"
     elif [ -f "$target" ] || [ -d "$target" ]; then
