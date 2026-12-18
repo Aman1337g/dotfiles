@@ -235,7 +235,13 @@ INSTALL_ARGS=("--env=$ENV_TYPE")
 if [ "$INSTALL_GUI" = true ]; then INSTALL_ARGS+=("--gui"); fi
 if [ "$AUTO_MODE" = true ]; then INSTALL_ARGS+=("--auto"); fi
 
-./install_tools "${INSTALL_ARGS[@]}"
+# When piped (curl | bash), stdin is this very script and bash reads it as it runs: any child that
+# reads stdin swallows the rest of it, and setup exits 0 right here (no fonts, no final message).
+if [ -t 0 ]; then
+  ./install_tools "${INSTALL_ARGS[@]}"
+else
+  ./install_tools "${INSTALL_ARGS[@]}" </dev/null
+fi
 
 # ==========================================
 # 🔤 6. FONTS
