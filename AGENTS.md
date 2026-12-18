@@ -9,7 +9,7 @@ A Bash + GNU Stow + `mise`-first dotfiles bootstrapper. Targets Linux (apt/dnf/x
 - **Don't** restructure these into `core/`/`os/`-style folders — it's one-stow-package-per-tool by design, not a layering scheme.
 - `lib/detect.sh` — `detect_env_type()` (linux/wsl/mac/container/termux/windows) and `detect_pkg_mgr()` (apt/dnf/xbps/apk/pacman/brew/pkg/winget).
 - Single source of truth; `setup` and `install_tools` both source it, neither re-detects on its own.
-- `lib/backup.sh` — `CORE_LINKS`/`GUI_TARGETS` arrays + backup-before-link functions, shared by `setup`'s Stow runway-clearing and `link`'s manual fallback.
+- `lib/backup.sh` — `CORE_LINKS`/`GUI_TARGETS` arrays + backup-before-link functions, shared by `setup`'s Stow runway-clearing and `link`'s manual fallback. `CORE_PACKAGES` (what `setup` stows) is derived from `CORE_LINKS` — add a core tool there, not in `setup`. `under_symlinked_dir` guards both callers against Stow-folded dirs.
 - `packages/` — declarative manifests, one package per line, `#` comments allowed.
 - `packages.<mgr>` (base lifelines) and `gui.<mgr>` (desktop extras, `install_tools --gui`). `Brewfile`/`winget.json` stay in their native formats.
 - `os/` — platform-exclusive assets that aren't full Stow packages (e.g. `os/wsl/sysctl.conf`).
