@@ -70,6 +70,7 @@ A production-grade, cross-platform collection of dotfiles and environment config
 ## 🧪 Testing
 
 - `bash tests/detect-fixtures.sh` — asserts `detect_pkg_mgr()` against fixture `/etc/os-release` files (debian, ubuntu, fedora, void, alpine, arch, manjaro, endeavouros, and an unrecognized distro).
+- `bash tests/backup-fixtures.sh` — asserts the Stow-fold guard (`under_symlinked_dir`) and that the stowed core packages match `CORE_LINKS`, in a throwaway `$HOME`.
 - `bash tests/local-matrix.sh` — shellcheck + the fixture tests + a full `setup --auto --env=container` dry-run (run twice, to catch non-idempotent steps) across debian:12, ubuntu:24.04, fedora:40, and archlinux:latest, via whichever of `podman`/`docker` is installed. Same checks CI runs in `.github/workflows/ci.yml`.
 
 **Out of scope:** AUR/`yay` (or any AUR helper) is intentionally not installed or supported on Arch — `packages.pacman`/`gui.pacman` only draw from the official repos. Void Linux isn't in the CI matrix (untested whether `voidlinux/voidlinux`'s glibc image is compatible with `actions/checkout`'s Node runtime in a container job) — it's still fully supported by `install_tools`/`detect_pkg_mgr`, just not continuously tested.
