@@ -32,6 +32,10 @@ GUI_TARGETS=(
   ".config/sway"
   ".config/yazi"
   ".config/zathura"
+  # `code` is stowed per-file (not the whole ~/.config/Code, which holds VS Code's own state).
+  ".config/Code/User/settings.json"
+  ".config/Code/User/keybindings.json"
+  ".config/Code/User/snippets"
 )
 
 backup_dest_for() {

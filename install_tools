@@ -135,7 +135,8 @@ if [ "$ENV_TYPE" = "wsl" ]; then
   CERT_SCRIPT="$HOME/.dotfiles/scripts/scripts/sync_certs"
   if [ -f "$CERT_SCRIPT" ]; then
     echo "🔄 Running Zscaler Certificate Sync..."
-    bash "$CERT_SCRIPT"
+    # sync_certs exits 1 when powershell.exe is unreachable (WSL interop off); don't abort the install.
+    bash "$CERT_SCRIPT" || echo "⚠️  Certificate sync skipped (see above); continuing."
   fi
 fi
 
@@ -159,9 +160,23 @@ _install_linux_lifelines() {
 
   if ! _has devpod; then
     echo "🚀 Installing DevPod CLI..."
-    curl -L -o devpod "https://github.com/loft-sh/devpod/releases/latest/download/devpod-linux-amd64"
-    _sudo install -c -m 0755 devpod /usr/local/bin
-    rm devpod
+    case "$(uname -m)" in
+    x86_64) _devpod_arch=amd64 ;;
+    aarch64 | arm64) _devpod_arch=arm64 ;;
+    *) _devpod_arch="" ;;
+    esac
+    if [ -z "$_devpod_arch" ]; then
+      echo "⚠️  Unsupported CPU ($(uname -m)) for DevPod; skipping."
+    else
+      _devpod_tmp="$(mktemp -d)"
+      # TODO: pin version + checksum instead of trusting the latest release.
+      if curl -fsSL -o "$_devpod_tmp/devpod" "https://github.com/loft-sh/devpod/releases/latest/download/devpod-linux-${_devpod_arch}"; then
+        _sudo install -c -m 0755 "$_devpod_tmp/devpod" /usr/local/bin/devpod
+      else
+        echo "⚠️  DevPod download failed; continuing."
+      fi
+      rm -rf "$_devpod_tmp"
+    fi
   fi
 }
 
@@ -307,14 +322,14 @@ if ! _has mise && [ ! -f "$HOME/.local/bin/mise.exe" ] && [ ! -f "$HOME/.local/b
 
   if [ "$ENV_TYPE" = "windows" ]; then
     echo "🪟 Fetching Windows binary (Zip extraction)..."
-    mkdir -p /tmp/mise_dl && cd /tmp/mise_dl
+    MISE_DL_DIR="$(mktemp -d)" && cd "$MISE_DL_DIR"
 
     # 1. Dynamically fetch the latest version number
     MISE_VER=$(curl -fsSL https://mise.jdx.dev/VERSION)
     echo "📦 Latest version detected: v$MISE_VER"
 
     # 2. Download the exact versioned zip file
-    curl -sL "https://github.com/jdx/mise/releases/download/v${MISE_VER}/mise-v${MISE_VER}-windows-x64.zip" -o mise.zip
+    curl -fsSL "https://github.com/jdx/mise/releases/download/v${MISE_VER}/mise-v${MISE_VER}-windows-x64.zip" -o mise.zip
 
     # 3. Extract and install
     unzip -q mise.zip
@@ -322,7 +337,7 @@ if ! _has mise && [ ! -f "$HOME/.local/bin/mise.exe" ] && [ ! -f "$HOME/.local/b
     find . -name "mise*.exe" -exec mv {} "$HOME/.local/bin/" \;
 
     cd - >/dev/null
-    rm -rf /tmp/mise_dl
+    rm -rf "$MISE_DL_DIR"
   else
     # Native Linux / macOS installer
     # TODO: pin a version + checksum instead of trusting the live install script.

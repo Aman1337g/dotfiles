@@ -41,9 +41,11 @@ write_testing_sources() {
     mv /etc/apt/sources.list /etc/apt/sources.list.disabled-by-mango-bootstrap
   fi
 
-  # Disable existing Debian deb822 files except our target file.
+  # Disable existing Debian deb822 files except our target file. Park them outside
+  # sources.list.d (apt warns about non-.list/.sources files there); same dir as install_tools.
+  mkdir -p /etc/apt/disabled-by-dotfiles
   find /etc/apt/sources.list.d -maxdepth 1 -type f -name "*.sources" ! -name "debian-testing.sources" \
-    -exec mv {} {}.disabled-by-mango-bootstrap \;
+    -exec mv {} /etc/apt/disabled-by-dotfiles/ \;
 
   cat > /etc/apt/sources.list.d/debian-testing.sources <<'EOF'
 Types: deb
