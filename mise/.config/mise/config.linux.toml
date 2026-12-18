@@ -10,6 +10,10 @@ delta     = "latest"   # git-delta: syntax-highlighted diff pager
 # Editor
 neovim    = "latest"
 
+# System info (the `ff` alias); older Debian/Ubuntu releases don't package it, so provision it here.
+# Untested on Alpine/musl: a failed install only warns (install_tools keeps going).
+fastfetch = "latest"
+
 # AI / LLM CLI
 # opencode  = "latest"
 
