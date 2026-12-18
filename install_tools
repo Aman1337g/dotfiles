@@ -133,10 +133,14 @@ _debian_restore_removed_rdeps() {
 # Only necessary on WSL to bridge the Windows Trust Store into the Linux subsystem
 if [ "$ENV_TYPE" = "wsl" ]; then
   CERT_SCRIPT="$HOME/.dotfiles/scripts/scripts/sync_certs"
-  if [ -f "$CERT_SCRIPT" ]; then
+  if [ ! -f "$CERT_SCRIPT" ]; then
+    :
+  elif ! _has powershell.exe; then
+    # sync_certs exits 1 without it (WSL interop off); skip only that case, other failures stay fatal.
+    echo "⚠️  powershell.exe not reachable (WSL interop off?); skipping certificate sync."
+  else
     echo "🔄 Running Zscaler Certificate Sync..."
-    # sync_certs exits 1 when powershell.exe is unreachable (WSL interop off); don't abort the install.
-    bash "$CERT_SCRIPT" || echo "⚠️  Certificate sync skipped (see above); continuing."
+    bash "$CERT_SCRIPT"
   fi
 fi
 
@@ -171,7 +175,8 @@ _install_linux_lifelines() {
       _devpod_tmp="$(mktemp -d)"
       # TODO: pin version + checksum instead of trusting the latest release.
       if curl -fsSL -o "$_devpod_tmp/devpod" "https://github.com/loft-sh/devpod/releases/latest/download/devpod-linux-${_devpod_arch}"; then
-        _sudo install -c -m 0755 "$_devpod_tmp/devpod" /usr/local/bin/devpod
+        _sudo install -c -m 0755 "$_devpod_tmp/devpod" /usr/local/bin/devpod \
+          || echo "⚠️  DevPod install failed; continuing."
       else
         echo "⚠️  DevPod download failed; continuing."
       fi

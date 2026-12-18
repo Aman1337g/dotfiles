@@ -66,7 +66,7 @@ install_fzf() {
     
     # ~/.bashrc is a symlink into the dotfiles repo, so never append to it here.
     if [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
-        echo "⚠️  $HOME/.local/bin is not on your PATH; add it in bash/.profile."
+        echo "⚠️  $HOME/.local/bin is not on this shell's PATH; restart your shell (bash/.profile already adds it)."
     fi
 }
 
