@@ -47,7 +47,7 @@ The post-bootstrap tool-verification list lives once, in `tests/verify-tools.txt
 - GitHub Actions container jobs default `run:` steps to `sh` (dash on Debian/Ubuntu).
 - Dash lacks process substitution (`<(...)`) and arrays, which `mapfile`-based scripts need — pin `defaults.run.shell: bash` on any job using `container:`.
 - `setup` clones upstream into `~/.dotfiles` if it's missing.
-- `ensure_git` in `setup` runs before the clone and cannot use `lib/detect.sh` (not on disk yet): it probes package managers inline and keeps `</dev/null` on installers so they can't eat a piped (`curl | bash`) script.
+- `ensure_git` in `setup` runs before the clone and cannot use `lib/detect.sh` (not on disk yet): it probes package managers inline and keeps `</dev/null` on installers so they can't eat a piped (`curl | bash`) script. The `./install_tools` call does the same when stdin isn't a TTY; otherwise `setup` exits 0 silently right after it (no fonts, no "Bootstrap Complete"). CI and `local-matrix.sh` run the second pass piped and assert that message.
 - CI/local harnesses must seed `~/.dotfiles` from the checkout first, or they silently test remote `main` instead of the PR.
 - Arch: always `pacman -Syu --needed`, never bare `-Sy` (partial upgrades are unsupported).
 - `pacman`/libalpm ignores `CURL_CA_BUNDLE`/`SSL_CERT_FILE` — a corporate TLS-inspection CA has to go into the system trust store instead.

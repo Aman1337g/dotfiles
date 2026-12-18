@@ -93,12 +93,14 @@ jobs:
           chmod +x setup install_tools link
           ./setup --auto --env=container
 
-      - name: Re-run bootstrap (idempotency check)
+      - name: Re-run bootstrap (idempotency check, piped like curl | bash)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd "$HOME/.dotfiles"
-          ./setup --auto --env=container
+          # Piped, stdin is the script itself: a child reading stdin would silently cut the run short.
+          bash -s -- --auto --env=container < setup 2>&1 | tee "$RUNNER_TEMP/piped-run.log"
+          grep -q "Bootstrap Complete" "$RUNNER_TEMP/piped-run.log" || { echo "piped setup stopped early (a child swallowed stdin?)"; exit 1; }
 
       - name: Verify core tools resolved
         run: |

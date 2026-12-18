@@ -109,8 +109,9 @@ cd /root/.dotfiles
 chmod +x setup install_tools link
 echo "--- first run ---"
 ./setup --auto --env=container
-echo "--- second run (idempotency) ---"
-./setup --auto --env=container
+echo "--- second run (idempotency, piped like curl | bash) ---"
+bash -s -- --auto --env=container < setup 2>&1 | tee /tmp/piped-run.log
+grep -q "Bootstrap Complete" /tmp/piped-run.log || { echo "piped setup stopped early (a child swallowed stdin?)"; exit 1; }
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/bin:$HOME/.local/share/mise/shims:$PATH"
 fail=0
 while IFS= read -r t; do
