@@ -39,6 +39,26 @@ check 0 "under a Stow fold, one level" "$HOME/.config/Code/settings.json"
 check 0 "under a Stow fold, several levels" "$HOME/.config/Code/User/snippets/cpp.json"
 check 1 "under a symlink that points outside the repo" "$HOME/synced/starship.toml"
 
+# CORE_PACKAGES (what `setup` stows) must be exactly the repo dirs that CORE_LINKS draws from.
+if [ "${#CORE_PACKAGES[@]}" -eq 0 ]; then
+  echo "✗ CORE_PACKAGES is empty"
+  fail=1
+fi
+for pkg in "${CORE_PACKAGES[@]}"; do
+  if [ -d "$REPO_ROOT/$pkg" ]; then
+    echo "✓ CORE_PACKAGES: $pkg is a package dir"
+  else
+    echo "✗ CORE_PACKAGES: $pkg is not a directory in the repo"
+    fail=1
+  fi
+done
+for pair in "${CORE_LINKS[@]}"; do
+  case " ${CORE_PACKAGES[*]} " in
+  *" ${pair%%/*} "*) ;;
+  *) echo "✗ CORE_LINKS entry '$pair' has no matching CORE_PACKAGES entry"; fail=1 ;;
+  esac
+done
+
 # A trailing slash on HOME must not push the walk above it.
 HOME="$HOME/"
 check 1 "trailing-slash HOME, directly under HOME" "$HOME/.bashrc"

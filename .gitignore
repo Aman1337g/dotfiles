@@ -11,6 +11,11 @@ nvim/.config/nvim/lua/chadrc.lua
 # Git Credential Manager diagnostics
 gcm-diagnose*.log
 
+# App-written state (rewritten on every run; stowed apps write through the symlink into the repo)
+moc/.moc/last_directory
+moc/.moc/cache/
+**/qsettings/QtProject.conf
+
 # SSH secrets and local state
 **/.ssh/id_*
 **/.ssh/agent*

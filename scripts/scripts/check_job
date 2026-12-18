@@ -3,7 +3,11 @@
 set -uo pipefail
 
 # --- Configuration ---
-GITLAB_URL="${GITLAB_URL:-https://gitlab.ihsmarkit.com}"
+# No default host: an internal hostname must not live in this public repo (set it in your shell env).
+if [[ -z "${GITLAB_URL:-}" ]]; then
+  echo "❌ Error: GITLAB_URL environment variable is not set (e.g. https://gitlab.example.com)."
+  exit 1
+fi
 if [[ -z "${GITLAB_TOKEN:-}" ]]; then
   echo "❌ Error: GITLAB_TOKEN environment variable is not set."
   exit 1
@@ -44,7 +48,8 @@ while true; do
   # MODIFIED JQ FILTER:
   # We use 'test' with the 'i' flag for a case-insensitive substring match.
   # If you want it to be case-SENSITIVE, remove the ,"i" from the test() function.
-  match=$(echo "$response" | jq -r ".[] | select(.name | test(\"$SEARCH_STRING\"; \"i\")) | \"Name: \(.name) | ID: \(.id) | Status: \(.status) | Created: \(.created_at)\"")
+  # --arg passes the search text as data, so quotes/backslashes in it can't break or alter the filter.
+  match=$(echo "$response" | jq -r --arg s "$SEARCH_STRING" '.[] | select(.name | test($s; "i")) | "Name: \(.name) | ID: \(.id) | Status: \(.status) | Created: \(.created_at)"')
 
   if [[ -n "$match" ]]; then
     echo -e "\r✅ FOUND matching job(s) on page $page:                                "
