@@ -17,6 +17,7 @@ if ! aws sts get-caller-identity; then
   echo "❌ Error: Could not verify identity. Check your profile name and credentials."
   exit 1
 fi
+account="$(aws sts get-caller-identity --query Account --output text)"
 echo ""
 
 echo "Enter AWS Secrets Manager Secret ARNs one by one."
@@ -41,7 +42,14 @@ while read -r -p "Secret ARN: " secret_arn; do
   fi
 
   echo "Detected Region: $region"
-  echo "Attempting to force-delete: $secret_arn"
+  echo "Profile: $aws_profile | Account: $account"
+  echo "About to PERMANENTLY delete (no recovery window): $secret_arn"
+  read -r -p "Type 'delete' to confirm, anything else skips: " confirm
+  if [[ "$confirm" != "delete" ]]; then
+    echo "⏭️  Skipped."
+    echo "---------------------------------------------------"
+    continue
+  fi
 
   # The command will now use the exported AWS_PROFILE and the extracted region
   if aws secretsmanager delete-secret \

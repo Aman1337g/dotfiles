@@ -199,7 +199,7 @@ else
   done
 
   echo "  -> 💻 Stowing Core CLI Tools..."
-  stow --dir="$DOTFILES_DIR" --target="$HOME" bash scripts git nvim tmux starship fastfetch mise
+  stow --dir="$DOTFILES_DIR" --target="$HOME" "${CORE_PACKAGES[@]}"
 
   if [ "$INSTALL_GUI" = true ]; then
     SHOULD_INSTALL_GUI=true

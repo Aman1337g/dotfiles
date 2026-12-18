@@ -25,6 +25,18 @@ CORE_LINKS=(
   "mise/.config/mise|.config/mise"
 )
 
+# Stow packages for the core set, derived from CORE_LINKS (first path component, de-duplicated)
+# so `setup`'s `stow` call can never drift from what `link` and the runway-clearing manage.
+CORE_PACKAGES=()
+for _core_pair in "${CORE_LINKS[@]}"; do
+  _core_pkg="${_core_pair%%/*}"
+  case " ${CORE_PACKAGES[*]:-} " in
+  *" $_core_pkg "*) ;;
+  *) CORE_PACKAGES+=("$_core_pkg") ;;
+  esac
+done
+unset _core_pair _core_pkg
+
 # GUI/desktop dotfiles. Stow-only: `link` (Windows Git Bash fallback) never links these.
 GUI_TARGETS=(
   ".config/qutebrowser"
