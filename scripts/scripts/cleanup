@@ -74,10 +74,11 @@ case "$clean_response" in
         rm -rf "$HOME/.local/share/Trash/"* 2>/dev/null || true
     fi
     
-    # 🐳 DevOps Bonus: Clean old Docker images/volumes
+    # 🐳 DevOps Bonus: Clean unused Docker images/containers/networks.
+    # No --volumes: that would also delete data volumes of stopped containers (e.g. databases).
     if _has docker; then
-        echo "🐳 Cleaning up unused Docker assets..."
-        docker system prune -af --volumes >/dev/null 2>&1 || true
+        echo "🐳 Cleaning up unused Docker images and containers (volumes are kept)..."
+        docker system prune -af >/dev/null 2>&1 || true
     fi
     
     printf "%b\n" "${GREEN}✅ User data cleanup completed.${RC}"

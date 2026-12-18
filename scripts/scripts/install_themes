@@ -19,12 +19,12 @@ mkdir -p ~/.themes
 # Checks if the dark variant exists before downloading
 if [ ! -d "$HOME/.local/share/icons/Tela-circle-nord-dark" ]; then
     echo "📦 Downloading Tela Circle Nord Icons..."
-    git clone --depth=1 https://github.com/vinceliuice/Tela-circle-icon-theme.git /tmp/tela-icons
-    cd /tmp/tela-icons || exit
+    tela_tmp="$(mktemp -d)"
+    # TODO: pin version + checksum (this clones and runs a third-party install.sh).
+    git clone --depth=1 https://github.com/vinceliuice/Tela-circle-icon-theme.git "$tela_tmp/tela-icons"
     # Install specific 'nord' colorway to local user directory
-    ./install.sh -c nord -d ~/.local/share/icons
-    cd - > /dev/null || exit
-    rm -rf /tmp/tela-icons
+    (cd "$tela_tmp/tela-icons" && ./install.sh -c nord -d ~/.local/share/icons)
+    rm -rf "$tela_tmp"
     echo "✅ Icons installed."
 else
     echo "✅ Tela Circle Nord Icons already installed."
@@ -34,8 +34,11 @@ fi
 if [ ! -d "$HOME/.themes/Nordic-darker" ]; then
     echo "📦 Downloading Nordic GTK Theme..."
     # The EliverLara repo is the community standard for Nordic GTK
-    git clone --depth=1 https://github.com/EliverLara/Nordic.git /tmp/nordic-theme
-    mv /tmp/nordic-theme ~/.themes/Nordic-darker
+    nordic_tmp="$(mktemp -d)"
+    # TODO: pin version + checksum instead of cloning the default branch.
+    git clone --depth=1 https://github.com/EliverLara/Nordic.git "$nordic_tmp/nordic-theme"
+    mv "$nordic_tmp/nordic-theme" ~/.themes/Nordic-darker
+    rmdir "$nordic_tmp"
     rm -rf ~/.themes/Nordic-darker/.git # Clean up the git history to save space
     echo "✅ GTK Theme installed."
 else
