@@ -13,12 +13,13 @@ A Bash + GNU Stow + `mise`-first dotfiles bootstrapper. Targets Linux (apt/dnf/x
 - `packages/` — declarative manifests, one package per line, `#` comments allowed.
 - `packages.<mgr>` (base lifelines) and `gui.<mgr>` (desktop extras, `install_tools --gui`). `Brewfile`/`winget.json` stay in their native formats.
 - `os/` — platform-exclusive assets that aren't full Stow packages (e.g. `os/wsl/sysctl.conf`).
-- `tests/` — `detect-fixtures.sh` + `fixtures/os-release.*`, `local-matrix.sh`, `verify-tools.txt`.
+- `tests/` — `detect-fixtures.sh` + `fixtures/os-release.*`, `backup-fixtures.sh` (Stow-fold guard), `local-matrix.sh`, `verify-tools.txt`.
 - `.github/` — `workflows/ci.yml`, `dependabot.yml`.
 - Entry points: `setup` (orchestrator: clone -> detect -> link -> install), `install_tools` (package manager + mise), `link` (manual symlink fallback, no Stow needed).
 
 ## Commands
 - `bash tests/detect-fixtures.sh` — fast, no container; asserts `detect_pkg_mgr` against 9 fixture `/etc/os-release` files.
+- `bash tests/backup-fixtures.sh` — fast, no container; asserts `under_symlinked_dir` in a throwaway `$HOME`. Stow folds a missing dir into one symlink into the repo, so `setup`/`link` must never back up or remove a path under it (that would move the repo's own file).
 - `bash tests/local-matrix.sh` — shellcheck + fixtures + a full `setup --auto --env=container` dry-run (x2, idempotency) on debian-12/ubuntu-24.04/fedora-40/archlinux-latest, via podman or docker (auto-picked).
 - `podman run --rm -v "$PWD":/mnt:ro -w /mnt docker.io/koalaman/shellcheck:stable <files>` — shellcheck without installing it locally.
 - `gh pr checks <n> --watch` — watch CI on an open PR.

@@ -24,6 +24,12 @@ link_file() {
   local dest="$2"
   local current_target=""
 
+  # A Stow-folded parent makes $dest the repo's own file: backing it up would move it out of the repo.
+  if under_symlinked_dir "$dest"; then
+    echo "  ✅ Already provided by a Stow-folded directory: $dest"
+    return 0
+  fi
+
   mkdir -p "$(dirname "$dest")"
 
   if [ -e "$dest" ] && [ ! -L "$dest" ]; then

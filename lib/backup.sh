@@ -38,13 +38,20 @@ GUI_TARGETS=(
   ".config/Code/User/snippets"
 )
 
-# True when a directory between $HOME and $1 is a symlink. Stow folds a missing directory into one
-# symlink to the repo, so $1 is then the repo's own file and must never be backed up or removed.
+# Repo root (this file lives in <repo>/lib), resolved once with symlinks followed.
+_DOTFILES_REPO="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+# True when a directory between $HOME and $1 is a symlink that points into this repo. Stow folds a
+# missing directory into one such symlink, so $1 is then the repo's own file and must never be
+# backed up or removed. Symlinks that point elsewhere (e.g. a synced ~/.config) are not folds.
 under_symlinked_dir() {
-  local dir
+  local home="${HOME%/}" dir resolved
   dir="$(dirname "$1")"
-  while [ "$dir" != "$HOME" ] && [ "$dir" != "/" ] && [ "$dir" != "." ]; do
-    [ -L "$dir" ] && return 0
+  while [ "$dir" != "$home" ] && [ "$dir" != "/" ] && [ "$dir" != "." ]; do
+    if [ -L "$dir" ]; then
+      resolved="$(cd -P -- "$dir" 2>/dev/null && pwd -P)" || resolved=""
+      case "$resolved/" in "$_DOTFILES_REPO"/*) return 0 ;; esac
+    fi
     dir="$(dirname "$dir")"
   done
   return 1
