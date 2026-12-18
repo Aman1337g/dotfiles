@@ -86,16 +86,20 @@ if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then
   _ADD_BIN="/usr/bin/ssh-add"
 fi
 
+_ssh_load_keys() {
+  # Load keys silently (id_work is the older name of id_ed25519_work, which git/.ssh/config uses)
+  local key
+  for key in ~/.ssh/id_ed25519 ~/.ssh/id_ed25519_work ~/.ssh/id_work ~/.ssh/id_ed25519_amandev; do
+    [ -f "$key" ] && "$_ADD_BIN" "$key" >/dev/null 2>&1
+  done
+}
+
 _start_agent() {
   # Start agent, strip the echo commands, and save to a file
   "$_AGENT_BIN" -s | sed 's/^echo/#echo/' >"$SSH_ENV"
   chmod 600 "$SSH_ENV"
   . "$SSH_ENV" >/dev/null
-
-  # Load keys silently
-  for key in ~/.ssh/id_ed25519 ~/.ssh/id_work ~/.ssh/id_ed25519_amandev; do
-    [ -f "$key" ] && "$_ADD_BIN" "$key" >/dev/null 2>&1
-  done
+  _ssh_load_keys
 }
 
 # If the env file exists, source it to get the socket paths
@@ -105,8 +109,18 @@ if [ -f "$SSH_ENV" ]; then
   # Guard: skip the slow ssh-add probe entirely if the socket file is gone.
   # After a WSL restart /tmp is wiped, leaving a stale path in agent.env.
   # Calling ssh-add against a missing socket causes a ~10 s TCP timeout.
-  if [ -z "$SSH_AUTH_SOCK" ] || [ ! -S "$SSH_AUTH_SOCK" ] || ! "$_ADD_BIN" -l >/dev/null 2>&1; then
+  if [ -z "$SSH_AUTH_SOCK" ] || [ ! -S "$SSH_AUTH_SOCK" ]; then
     _start_agent
+  else
+    # ssh-add -l exits 0 (keys loaded), 1 (agent alive but empty) or 2 (cannot reach the agent).
+    # Only 2 needs a new agent; with 1 just load keys, else every new shell on a machine
+    # without key files would start (and leak) another ssh-agent.
+    "$_ADD_BIN" -l >/dev/null 2>&1
+    case $? in
+    0) ;;
+    1) _ssh_load_keys ;;
+    *) _start_agent ;;
+    esac
   fi
 else
   _start_agent

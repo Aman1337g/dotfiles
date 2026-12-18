@@ -293,7 +293,10 @@ gtog() {
       _set_work_env
     fi ;;
   work-ssh|ws)
-    local ssh_cmd="ssh -i ~/.ssh/id_work -o IdentitiesOnly=yes"
+    # git/.ssh/config uses id_ed25519_work; id_work is the older name, kept as a fallback.
+    local ssh_key="~/.ssh/id_ed25519_work"
+    [ -f "$HOME/.ssh/id_ed25519_work" ] || ssh_key="~/.ssh/id_work"
+    local ssh_cmd="ssh -i $ssh_key -o IdentitiesOnly=yes"
     if [ "$in_repo" -eq 1 ]; then
       echo "🏢 WORK profile → local repo (SSH)..."
       git config --local --unset-all user.email      2>/dev/null || true

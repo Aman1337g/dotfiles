@@ -12,14 +12,24 @@ if ! command -v powershell.exe >/dev/null 2>&1; then
   exit 1
 fi
 
+# Being on PATH is not enough: when WSL interop is not registered (typical right after a fresh
+# `wsl --install`) the binary exists but running it fails with "Exec format error".
+if ! powershell.exe -NoProfile -Command exit 0 >/dev/null 2>&1; then
+  echo "❌ powershell.exe is on PATH but cannot be run (WSL interop is not working)."
+  echo "   From Windows PowerShell run:  wsl --shutdown   then reopen this distro and re-run."
+  exit 1
+fi
+
 echo "🔍 Scanning Windows Certificate Store for 'Zscaler' Root CAs..."
 
-# 2. The Interop Magic: 
+# 2. The Interop Magic:
 # Tell PowerShell to search both LocalMachine and CurrentUser for Zscaler certs,
 # extract their raw binary data, and format them perfectly into Base64 PEM blocks.
+# Sort-Object Thumbprint -Unique drops the duplicate that appears when a cert is in both stores
+# and keeps the order (so the file names below) stable between runs.
 # We pipe it through `tr -d '\r'` to instantly kill the Windows ghost characters (^M)!
 CERTS=$(powershell.exe -NoProfile -Command '
-  $certs = Get-ChildItem -Path Cert:\LocalMachine\Root, Cert:\CurrentUser\Root -ErrorAction SilentlyContinue | Where-Object { $_.Subject -match "Zscaler" }
+  $certs = Get-ChildItem -Path Cert:\LocalMachine\Root, Cert:\CurrentUser\Root -ErrorAction SilentlyContinue | Where-Object { $_.Subject -match "Zscaler" } | Sort-Object Thumbprint -Unique
   if ($certs) {
       $certs | ForEach-Object {
           "-----BEGIN CERTIFICATE-----`n" + [Convert]::ToBase64String($_.RawData, "InsertLineBreaks") + "`n-----END CERTIFICATE-----"
@@ -39,8 +49,28 @@ echo "✅ Certificates extracted successfully! Injecting into Linux OS..."
 CERT_DIR="/usr/local/share/ca-certificates/zscaler"
 sudo mkdir -p "$CERT_DIR"
 
-# Write the combined PEM blocks into a single .crt file
-echo "$CERTS" | sudo tee "$CERT_DIR/zscaler-windows.crt" > /dev/null
+# update-ca-certificates wants exactly one certificate per file (its `rehash` step skips a
+# multi-certificate file), so split the PEM stream into zscaler-1.crt, zscaler-2.crt, ...
+# The new files are written first and stale ones (including the old combined zscaler-windows.crt)
+# are removed only afterwards, so a failed write never leaves the machine without a trusted CA.
+COUNT=$(printf '%s\n' "$CERTS" | grep -c -- '-----BEGIN CERTIFICATE-----' || true)
+if ! printf '%s\n' "$CERTS" | sudo awk -v dir="$CERT_DIR" '
+  /-----BEGIN CERTIFICATE-----/ { n++; out = sprintf("%s/zscaler-%d.crt", dir, n) }
+  out != "" { print > out }
+  /-----END CERTIFICATE-----/ { close(out); out = "" }
+'; then
+  echo "❌ Failed to write the certificates to $CERT_DIR; leaving the existing ones untouched."
+  exit 1
+fi
+for f in "$CERT_DIR"/*.crt; do
+  [ -e "$f" ] || continue
+  num="${f##*/zscaler-}"
+  num="${num%.crt}"
+  case "$num" in
+    '' | *[!0-9]*) sudo rm -f "$f" ;;           # zscaler-windows.crt and anything else unnumbered
+    *) [ "$num" -le "$COUNT" ] || sudo rm -f "$f" ;; # numbered files beyond this run's count
+  esac
+done
 
 # 5. System Update
 echo "🔄 Updating Linux CA Trust Store..."
