@@ -39,7 +39,8 @@
 [core]
     autocrlf = input
     pager = delta
-    filemode = false
+    # core.filemode is not set here: `false` made new executable scripts commit as 100644 on every
+    # machine. git detects filesystems that can't hold modes (NTFS/drvfs) itself on init and clone.
 
 [interactive]
     diffFilter = delta --color-only
@@ -72,6 +73,9 @@
 
 # --- Safe Directories (For WSL/Windows interop) ---
 [safe]
+    # shortcut: `*` turns off git's ownership check everywhere (WSL shows /mnt/c repos as owned by
+    # someone else). It is a risk only where another user can plant a repo in a directory you cd into
+    # (shared machines, /tmp). On git >= 2.46 narrow it to `directory = /mnt/c/*`.
     directory = *
 
 # ==========================================

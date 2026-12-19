@@ -212,15 +212,25 @@ if command -v mise >/dev/null 2>&1 || [ -f "$HOME/.local/bin/mise.exe" ]; then
     # Fixes ~35 s WSL startup caused by mise scanning the filesystem on activate.
     export PATH="$HOME/.local/share/mise/shims:$PATH"
     _mise_lazy_activate() {
-      unset -f cd _mise_lazy_activate
+      unset -f _mise_lazy_activate
+      # Drop `cd` only when it is our wrapper below; with zoxide it is zoxide's function and must stay.
+      if [[ -n "${_mise_cd_wrapped:-}" ]]; then
+        unset -f cd
+        unset _mise_cd_wrapped
+      fi
       unalias mise 2>/dev/null
       eval "$(command mise activate bash)"
     }
     alias mise='_mise_lazy_activate; command mise'
-    cd() {
-      _mise_lazy_activate
-      builtin cd "$@"
-    }
+    # Without zoxide, activate on the first cd. With zoxide, which defines its own `cd` later in this
+    # file, a wrapper here would just be overwritten, so only the first `mise` call activates.
+    if ! command -v zoxide >/dev/null 2>&1; then
+      _mise_cd_wrapped=1
+      cd() {
+        _mise_lazy_activate
+        builtin cd "$@"
+      }
+    fi
   fi
 fi
 _bench "mise activate"
@@ -291,15 +301,13 @@ else
       # Regenerate only when cache is absent or starship was upgraded.
       if [[ ! -f "$_cache" ]] || [[ "$_real_bin" -nt "$_cache" ]]; then
         mkdir -p "$HOME/.cache"
-        starship init bash >"$_cache"
-        # Patch: make the session-key call conditional so our pre-set value wins,
-        # skipping the shim entirely.
-        sed -i 's|^STARSHIP_SESSION_KEY=.*|STARSHIP_SESSION_KEY="${STARSHIP_SESSION_KEY:-$(starship session-key)}"|' "$_cache"
+        # Patch: make the session-key call conditional so our pre-set value wins, skipping the shim.
+        # Piped through sed (not `sed -i`): BSD sed on macOS needs a suffix argument after -i.
+        starship init bash | sed 's|^STARSHIP_SESSION_KEY=.*|STARSHIP_SESSION_KEY="${STARSHIP_SESSION_KEY:-$(starship session-key)}"|' >"$_cache"
+        # A failed `starship init` must not leave an empty cache that is never regenerated.
+        [[ -s "$_cache" ]] || rm -f -- "$_cache"
       fi
-
-      # One-time in-place patch for any existing un-patched cache (< 1ms).
-      grep -q 'STARSHIP_SESSION_KEY:-' "$_cache" 2>/dev/null ||
-        sed -i 's|^STARSHIP_SESSION_KEY=.*|STARSHIP_SESSION_KEY="${STARSHIP_SESSION_KEY:-$(starship session-key)}"|' "$_cache"
+      [[ -f "$_cache" ]] || return 0 # starship init failed: plain prompt this time, retry next shell
 
       # Session key via bash builtins — no shim, no fork.
       # $BASHPID (unique per shell) + $RANDOM gives per-session uniqueness.

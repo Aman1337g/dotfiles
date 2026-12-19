@@ -6,11 +6,18 @@
 # On native Linux / macOS these default to ~/.aws/* which is correct.
 # Derived dynamically (no hardcoded Windows username) — if it can't be resolved,
 # falls back to leaving these unset so AWS CLI uses its own ~/.aws/* default.
-if [[ -r /proc/version && "$(< /proc/version)" == *[Mm]icrosoft* ]]; then
+if [[ -z "${AWS_SHARED_CREDENTIALS_FILE:-}" && -r /proc/version && "$(< /proc/version)" == *[Mm]icrosoft* ]]; then
+  # Asking Windows (cmd.exe) is slow and this runs for every login shell, so the answer is cached.
   _win_userprofile=""
-  if command -v wslpath >/dev/null 2>&1; then
+  _win_cache="${XDG_CACHE_HOME:-$HOME/.cache}/win-userprofile"
+  [ -r "$_win_cache" ] && _win_userprofile="$(<"$_win_cache")"
+  if [ ! -d "$_win_userprofile" ] && command -v wslpath >/dev/null 2>&1; then
     _win_userprofile_raw="$(cmd.exe /c "echo %USERPROFILE%" 2>/dev/null | tr -d '\r')"
+    _win_userprofile=""
     [ -n "$_win_userprofile_raw" ] && _win_userprofile="$(wslpath "$_win_userprofile_raw" 2>/dev/null)"
+    if [ -d "$_win_userprofile" ]; then
+      mkdir -p "${_win_cache%/*}" 2>/dev/null && printf '%s\n' "$_win_userprofile" >"$_win_cache" 2>/dev/null
+    fi
   fi
 
   if [ -n "$_win_userprofile" ] && [ -d "$_win_userprofile/.aws" ]; then
@@ -18,7 +25,7 @@ if [[ -r /proc/version && "$(< /proc/version)" == *[Mm]icrosoft* ]]; then
     export AWS_CONFIG_FILE="$_win_userprofile/.aws/config"
   fi
 
-  unset _win_userprofile _win_userprofile_raw
+  unset _win_userprofile _win_userprofile_raw _win_cache
 fi
 
 # --- Idempotent Path Appender ---
@@ -36,7 +43,10 @@ export XDG_STATE_HOME="$HOME/.local/state"
 export XDG_CACHE_HOME="$HOME/.cache"
 
 # --- Core Variables ---
-export TERM="xterm-256color"
+# Only upgrade a missing/plain TERM; kitty (xterm-kitty) and tmux (tmux-256color) set better ones.
+case "${TERM:-}" in
+'' | xterm) export TERM="xterm-256color" ;;
+esac
 export GTK_A11Y=none
 export GTK_THEME="Nordic-darker"
 

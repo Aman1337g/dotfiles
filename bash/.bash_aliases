@@ -212,8 +212,24 @@ pl() {
   git pull "${1:-origin}" "$branch"
 }
 
+# Delete local branches whose remote branch is gone. Squash-merged PRs never show up in
+# `git branch --merged`, so that was no use here. Lists them and asks before deleting (-D).
 gbc() {
-  git branch --merged | grep -E -v "(^\*|main|master|develop)" | xargs -r git branch -d
+  local gone cur ans b
+  git fetch --prune --quiet || return 1
+  cur="$(git branch --show-current)"
+  gone="$(git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads |
+    awk -v cur="$cur" '$2 == "[gone]" && $1 != cur && $1 !~ /^(main|master|develop)$/ {print $1}')"
+  if [ -z "$gone" ]; then
+    echo "Nothing to clean."
+    return 0
+  fi
+  printf 'Local branches whose remote branch is gone:\n%s\n' "$gone"
+  read -r -p "Delete them? [y/N] " ans
+  [[ "$ans" =~ ^[Yy]$ ]] || return 0
+  while IFS= read -r b; do
+    git branch -D -- "$b"
+  done <<<"$gone"
 }
 
 gtog() {
@@ -434,21 +450,26 @@ alias da='date'
 alias ms='syncthing --no-browser'
 alias dt='com.github.amezin.ddterm'
 alias ff='fastfetch'
-alias iuz='curl -sSfL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh'
 alias nr='sudo nextdns restart'
 alias rmshop='sudo rm -f /etc/xdg/autostart/io.elementary.appcenter-daemon.desktop 2>/dev/null'
 alias qu='cd "$HOME/qutebrowser/" && scripts/mkvenv.py --update && exit'
-alias rr="curl -s -L https://raw.githubusercontent.com/keroserene/rickrollrc/master/roll.sh | bash"
-# Windows-to-Linux Line Ending Converter (Bulletproof)
+# Windows-to-Linux Line Ending Converter. Writes back into the same file (not mv over it) so the
+# executable bit, owner and symlinks survive: scripts from Windows are exactly what this is for.
 wtl() {
   if [ $# -eq 0 ]; then
     echo "Usage: wtl <file1> [file2...]"
     return 1
   fi
+  local file tmp
   for file in "$@"; do
     if [ -f "$file" ]; then
-      tr -d '\r' <"$file" >"${file}.tmp" && mv "${file}.tmp" "$file"
-      echo "✅ Cleaned CRLF from: $file"
+      tmp="$(mktemp)" || return 1
+      if tr -d '\r' <"$file" >"$tmp" && cat "$tmp" >"$file"; then
+        echo "✅ Cleaned CRLF from: $file"
+      else
+        echo "❌ Could not clean: $file"
+      fi
+      rm -f -- "$tmp"
     else
       echo "❌ File not found: $file"
     fi
