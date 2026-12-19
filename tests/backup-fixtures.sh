@@ -39,6 +39,34 @@ check 0 "under a Stow fold, one level" "$HOME/.config/Code/settings.json"
 check 0 "under a Stow fold, several levels" "$HOME/.config/Code/User/snippets/cpp.json"
 check 1 "under a symlink that points outside the repo" "$HOME/synced/starship.toml"
 
+# is_stowed_link: only a relative link that already resolves to the wanted file is left alone.
+mkdir -p "$TMP/repo/starship/.config"
+echo toml > "$TMP/repo/starship/.config/starship.toml"
+echo other > "$TMP/repo/other.toml"
+WANT="$TMP/repo/starship/.config/starship.toml"
+ln -s "../../repo/starship/.config/starship.toml" "$HOME/.config/starship-rel.toml"
+ln -s "$WANT" "$HOME/.config/starship-abs.toml"
+ln -s "../../repo/other.toml" "$HOME/.config/starship-wrong.toml"
+ln -s "../../repo/missing.toml" "$HOME/.config/starship-dangling.toml"
+echo plain > "$HOME/.config/starship-file.toml"
+# check_link <expected: 0 = leave alone, 1 = handle normally> <description> <path>
+check_link() {
+  local expected="$1" label="$2" path="$3" actual=0
+  is_stowed_link "$path" "$WANT" || actual=1
+  if [ "$actual" = "$expected" ]; then
+    echo "✓ $label"
+  else
+    echo "✗ $label: expected $expected, got $actual"
+    fail=1
+  fi
+}
+check_link 0 "relative link to the wanted file is left alone" "$HOME/.config/starship-rel.toml"
+check_link 1 "absolute link (made by link) is cleared for Stow" "$HOME/.config/starship-abs.toml"
+check_link 1 "relative link to another file is cleared" "$HOME/.config/starship-wrong.toml"
+check_link 1 "dangling link is cleared" "$HOME/.config/starship-dangling.toml"
+check_link 1 "regular file is not a stowed link" "$HOME/.config/starship-file.toml"
+check_link 1 "missing path is not a stowed link" "$HOME/.config/nope.toml"
+
 # CORE_PACKAGES (what `setup` stows) must be exactly the repo dirs that CORE_LINKS draws from.
 if [ "${#CORE_PACKAGES[@]}" -eq 0 ]; then
   echo "✗ CORE_PACKAGES is empty"

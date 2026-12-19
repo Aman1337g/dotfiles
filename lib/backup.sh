@@ -69,6 +69,19 @@ under_symlinked_dir() {
   return 1
 }
 
+# True when $1 is a relative symlink that already resolves to $2, i.e. what Stow itself creates and
+# will leave alone. `setup` must not remove such a link before running `stow`: the gap between the
+# removal and the re-link is where an early Ctrl+C used to leave a config missing. Absolute links
+# (made by `link`) stay false on purpose: Stow treats those as foreign and would report a conflict.
+is_stowed_link() {
+  local link="$1" want="$2" have wanted
+  [ -L "$link" ] && [ -e "$link" ] || return 1
+  case "$(readlink -- "$link")" in /*) return 1 ;; esac
+  have="$(readlink -f -- "$link" 2>/dev/null)" || return 1
+  wanted="$(readlink -f -- "$want" 2>/dev/null)" || return 1
+  [ -n "$have" ] && [ "$have" = "$wanted" ]
+}
+
 backup_dest_for() {
   local dest="$1"
   local rel

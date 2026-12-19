@@ -178,9 +178,18 @@ else
 
   mkdir -p "$BACKUP_ROOT"
 
+  # A real ~/.ssh keeps Stow from folding it into git/.ssh: keys, known_hosts and agent.env would
+  # then be written inside the repo, where `git clean -fdx` deletes them.
+  if [ -L "$HOME/.ssh" ]; then
+    echo "⚠️  ~/.ssh is a symlink (an earlier Stow fold into the repo's git/.ssh). Move its contents to a real ~/.ssh so keys stay out of the repo."
+  else
+    mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+  fi
+
   for pair in "${CORE_LINKS[@]}"; do
     target="$HOME/${pair#*|}"
     under_symlinked_dir "$target" && continue # folded by Stow: the target is the repo's own file
+    is_stowed_link "$target" "$DOTFILES_DIR/${pair%%|*}" && continue # already linked by Stow: leave it, never open a gap with no config
     if [ -L "$target" ]; then
       rm "$target" # Safely remove old symlinks
     elif [ -f "$target" ] || [ -d "$target" ]; then
