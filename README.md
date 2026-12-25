@@ -12,7 +12,7 @@ A production-grade, cross-platform collection of dotfiles and environment config
 * **Smart Environment Detection:** Uses a 3-tier detection system (Flags → Interactive Prompt → Wayland/X11 Heartbeat) to automatically decide whether to stow heavy GUI desktop apps (Kitty, Sway, Qutebrowser, Zathura) or keep the environment headless.
 * **Idempotent Stow Runway:** Safely clears the runway for GNU Stow by detecting existing physical configurations and moving them to timestamped backup directories under `~/.local/state/dotfiles/backups/`, keeping only the 5 most recent runs.
 * **Git Identity Switcher:** The `gtog` shell function handles seamless switching between personal and work Git identities — including SSH key selection, remote URL mode (SSH vs. HTTPS), and credential routing — without leaving the terminal.
-* **Stock tmux, Smarter Sessions:** tmux (installed by the native package manager) keeps every default (prefix `C-b`, no plugins). `tm [name]` attaches to or creates a session named after the current git repo or directory (switching client instead of nesting when already inside tmux); `tl` lists sessions.
+* **Stock tmux Keys, Nord Look:** tmux (installed by the native package manager) keeps every default key binding and the `C-b` prefix, with no plugins. `.tmux.conf` only changes how it looks (plus `monitor-activity`, which feeds the activity dots, and a 24-bit colour hint for `xterm-256color` terminals): a Nord status bar with a session pill (yellow while the prefix is pressed, purple in copy mode), window activity dots, a zoom icon, a SYNC badge and a clock. It uses JetBrainsMono Nerd Font glyphs, with a plain-text fallback line in the file. `tm [name]` attaches to or creates a session named after the current git repo or directory (switching client instead of nesting when already inside tmux); `tl` lists sessions.
 * **Pomodoro Timer:** `pomo ["Task"] [work] [break] [cycles] [long_break]` (minutes; defaults 25/5/4/15) runs a foreground countdown with desktop notifications or a Windows sound on WSL. `p`/Space pauses or resumes (the clock stops), Enter skips a countdown, Ctrl-C stops it; finished sessions go to `~/pomodoro_log.md`, and `pomo-stats [n]` shows the last ones.
 * **WSL Interop Recovery:** `wslfix` re-registers the `WSLInterop` binfmt entry when `*.exe` calls fail with `Exec format error` (another distro's shutdown can wipe it on WSL < 3.0.5). It runs only when invoked, asks for `sudo` only if a fix is needed, and is a no-op when interop is healthy.
 * **Nord Everywhere:** Unified Nord color palette applied consistently across Kitty, Sway WM, Qutebrowser, Starship prompt, Neovim, Yazi, and Zathura.
@@ -51,7 +51,7 @@ A production-grade, cross-platform collection of dotfiles and environment config
 ├── scripts/                     # 21 utility scripts (sync_certs, upgrade, cleanup, define, …)
 ├── starship/                    # starship.toml - Nord powerline prompt
 ├── sway/                        # Sway WM config (Nord, gaps, floating rules, wofi)
-├── tmux/                        # .tmux.conf (stock tmux defaults; `tm`/`tl` helpers in bash)
+├── tmux/                        # .tmux.conf (Nord look only; stock keys; `tm`/`tl` helpers in bash)
 ├── windows-terminal/            # settings.json (copied, not symlinked)
 ├── yazi/                        # Yazi file manager config, theme, keymap, plugins
 └── zathura/                     # zathurarc PDF viewer config
@@ -74,6 +74,7 @@ A production-grade, cross-platform collection of dotfiles and environment config
 
 - `bash tests/detect-fixtures.sh` — asserts `detect_pkg_mgr()` against fixture `/etc/os-release` files (debian, ubuntu, fedora, void, alpine, arch, manjaro, endeavouros, and an unrecognized distro).
 - `bash tests/backup-fixtures.sh` — asserts the Stow-fold guard (`under_symlinked_dir`) and that the stowed core packages match `CORE_LINKS`, in a throwaway `$HOME`.
+- `bash tests/tmux-fixtures.sh` — asserts `.tmux.conf` is appearance-only: it loads cleanly, key bindings and the `C-b` prefix equal stock tmux, and only display options change (private tmux sockets, so running sessions are untouched).
 - `bash tests/local-matrix.sh` — shellcheck + the fixture tests + a full `setup --auto --env=container` dry-run (run twice, to catch non-idempotent steps) across debian:12, ubuntu:24.04, fedora:40, and archlinux:latest, via whichever of `podman`/`docker` is installed. Same checks CI runs in `.github/workflows/ci.yml`.
 
 **Out of scope:** AUR/`yay` (or any AUR helper) is intentionally not installed or supported on Arch — `packages.pacman`/`gui.pacman` only draw from the official repos. Void Linux isn't in the CI matrix (untested whether `voidlinux/voidlinux`'s glibc image is compatible with `actions/checkout`'s Node runtime in a container job) — it's still fully supported by `install_tools`/`detect_pkg_mgr`, just not continuously tested.

@@ -59,7 +59,7 @@ run_step() {
 }
 
 # --- shellcheck (via the official image, so no local install needed) ---
-SHELLCHECK_TARGETS=(setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/pomo-fixtures.sh tests/local-matrix.sh)
+SHELLCHECK_TARGETS=(setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/pomo-fixtures.sh tests/tmux-fixtures.sh tests/local-matrix.sh)
 run_step "shellcheck" "$LOG_DIR/shellcheck.log" \
   "$RUNTIME" run --rm -v "${REPO_ROOT}:/mnt:ro${MOUNT_SUFFIX}" -w /mnt \
   docker.io/koalaman/shellcheck:stable "${SHELLCHECK_TARGETS[@]}"
@@ -123,6 +123,7 @@ while IFS= read -r t; do
   command -v "$t" >/dev/null 2>&1 || { echo "MISSING TOOL: $t"; fail=1; }
 done < /src/tests/verify-tools.txt
 [ "$fail" -eq 0 ] || exit "$fail"
+bash /src/tests/tmux-fixtures.sh
 fams=$(fc-list : family)
 grep -qi "JetBrainsMono Nerd Font" <<<"$fams" || { echo "MISSING FONT: JetBrainsMono Nerd Font"; exit 1; }
 MISE_ENV=container fastfetch

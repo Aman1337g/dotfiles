@@ -13,7 +13,7 @@ A Bash + GNU Stow + `mise`-first dotfiles bootstrapper. Targets Linux (apt/dnf/x
 - `packages/` — declarative manifests, one package per line, `#` comments allowed.
 - `packages.<mgr>` (base lifelines) and `gui.<mgr>` (desktop extras, `install_tools --gui`). `Brewfile`/`winget.json` stay in their native formats.
 - `os/` — platform-exclusive assets that aren't full Stow packages (e.g. `os/wsl/sysctl.conf`).
-- `tests/` — `detect-fixtures.sh` + `fixtures/os-release.*`, `backup-fixtures.sh` (Stow-fold guard), `pomo-fixtures.sh`, `local-matrix.sh`, `verify-tools.txt`.
+- `tests/` — `detect-fixtures.sh` + `fixtures/os-release.*`, `backup-fixtures.sh` (Stow-fold guard), `pomo-fixtures.sh`, `tmux-fixtures.sh`, `local-matrix.sh`, `verify-tools.txt`.
 - `.github/` — `workflows/ci.yml`, `dependabot.yml`.
 - Entry points: `setup` (orchestrator: clone -> detect -> link -> install), `install_tools` (package manager + mise), `link` (manual symlink fallback, no Stow needed).
 
@@ -21,6 +21,7 @@ A Bash + GNU Stow + `mise`-first dotfiles bootstrapper. Targets Linux (apt/dnf/x
 - `bash tests/detect-fixtures.sh` — fast, no container; asserts `detect_pkg_mgr` against 9 fixture `/etc/os-release` files.
 - `bash tests/backup-fixtures.sh` — fast, no container; asserts `under_symlinked_dir` in a throwaway `$HOME`. Stow folds a missing dir into one symlink into the repo, so `setup`/`link` must never back up or remove a path under it (that would move the repo's own file).
 - `bash tests/pomo-fixtures.sh` — fast, no tty; asserts `pomo` argument validation and `pomo-stats` by sourcing `bash/.bash_aliases`.
+- `bash tests/tmux-fixtures.sh` — needs tmux, private sockets only; asserts `.tmux.conf` loads cleanly, key bindings/prefix equal stock, and only display options change. CI runs it per distro.
 - `bash tests/local-matrix.sh` — shellcheck + fixtures + a full `setup --auto --env=container` dry-run (x2, idempotency) on debian-12/ubuntu-24.04/fedora-40/archlinux-latest, via podman or docker (auto-picked).
 - `podman run --rm -v "$PWD":/mnt:ro -w /mnt docker.io/koalaman/shellcheck:stable <files>` — shellcheck without installing it locally.
 - `gh pr checks <n> --watch` — watch CI on an open PR.
@@ -66,7 +67,7 @@ The post-bootstrap tool-verification list lives once, in `tests/verify-tools.txt
 - `ssh-add -l` exits 1 for a live-but-empty agent and 2 when it can't reach one — only 2 means start a new agent, or every shell on a keyless machine leaks an `ssh-agent`.
 - `read -s` turns tty echo off, and Ctrl-C mid-read leaves it off for the rest of the shell — `pomo` saves `stty -g` and restores it in its INT trap.
 - No `sed -i` in shell rc files (BSD sed on macOS needs a suffix arg) — pipe through `sed` into the target instead. Don't define a `cd` wrapper where zoxide defines its own (the later definition wins, and `unset -f cd` then kills zoxide's). Don't set `core.filemode` globally: git detects it per repo, and `false` commits new executables as 100644.
-- `setup` creates `~/.ssh` (0700) before `stow`; otherwise Stow folds it into `git/.ssh` and keys/`known_hosts` land inside the repo, where `git clean -fdx` deletes them. Keep `$version` out of starship formats for mise-shim tools (python; nodejs too): `<tool> --version` blows `command_timeout`. tmux stays on stock defaults (`.tmux.conf` is intentionally empty); add workflow as bash helpers (`tm`/`tl`), not tmux options or bindings. tmux comes from the native package manager, not mise: the aqua `tmux-builds` static binary compiles in `default-terminal screen` (8 colours) where distro builds use `tmux-256color`.
+- `setup` creates `~/.ssh` (0700) before `stow`; otherwise Stow folds it into `git/.ssh` and keys/`known_hosts` land inside the repo, where `git clean -fdx` deletes them. Keep `$version` out of starship formats for mise-shim tools (python; nodejs too): `<tool> --version` blows `command_timeout`. tmux key bindings and prefix stay stock: `.tmux.conf` is appearance-only (Nord look plus `monitor-activity` and a true-colour `terminal-features` entry; only `set`/`setw`, no hooks, `;` chaining, plugins or `#()`), enforced by `tests/tmux-fixtures.sh` (CI also runs it on stock Debian 12's tmux 3.3a, the oldest tested); add workflow as bash helpers (`tm`/`tl`), not tmux options or bindings. tmux comes from the native package manager, not mise: the aqua `tmux-builds` static binary compiles in `default-terminal screen` (8 colours) where distro builds use `tmux-256color`.
 - Never swallow a command's output with `>/dev/null 2>&1` under `set -e` if something downstream depends on its exit code.
 - Never pipe into `tail`/`grep` without `pipefail` — both have silently masked real failures here before.
 - `git add` re-stages a file's mode from disk. If an executable script loses its `+x` bit, `chmod` it on disk before committing and verify with `git ls-files -s`.

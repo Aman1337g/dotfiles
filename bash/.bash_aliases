@@ -442,7 +442,7 @@ alias m='mocp'
 alias anime='ani-cli -d '
 
 # ==========================================
-# tmux Sessions (tmux defaults stay untouched)
+# tmux Sessions (key bindings stay stock; .tmux.conf is appearance-only)
 # ==========================================
 alias tl='tmux ls'
 # tm [name]: attach to session `name`, creating it if needed. Without a name it uses the git repo
