@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/pomo-fixtures.sh tests/local-matrix.sh
+        run: shellcheck setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/pomo-fixtures.sh tests/tmux-fixtures.sh tests/local-matrix.sh
 
       - name: detect_pkg_mgr fixture tests
         run: bash tests/detect-fixtures.sh
@@ -28,6 +28,22 @@ jobs:
 
       - name: pomo fixture tests
         run: bash tests/pomo-fixtures.sh
+
+  # The bootstrap job moves Debian to testing (newer tmux), so check the oldest tmux we claim on its own.
+  tmux-oldest:
+    needs: shellcheck
+    runs-on: ubuntu-latest
+    container:
+      image: debian:12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: install stock Debian 12 tmux (3.3a)
+        run: apt-get update && apt-get install -y --no-install-recommends tmux
+      - name: tmux config fixture tests
+        run: bash tests/tmux-fixtures.sh
 
   bootstrap-dry-run:
     needs: shellcheck
@@ -113,6 +129,9 @@ jobs:
             case "$t" in '#'*) continue ;; esac
             command -v "$t" >/dev/null 2>&1 || { echo "::error::$t not found on PATH after bootstrap"; exit 1; }
           done < tests/verify-tools.txt
+
+      - name: tmux config fixture tests (appearance-only, against this distro's tmux)
+        run: bash tests/tmux-fixtures.sh
 
       - name: Verify Nerd Font installed
         run: |
