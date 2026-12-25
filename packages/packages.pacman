@@ -10,5 +10,6 @@ ca-certificates
 jq
 zoxide
 fzf
+tmux
 fontconfig
 starship

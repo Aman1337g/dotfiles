@@ -18,13 +18,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/local-matrix.sh
+        run: shellcheck setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/pomo-fixtures.sh tests/local-matrix.sh
 
       - name: detect_pkg_mgr fixture tests
         run: bash tests/detect-fixtures.sh
 
       - name: under_symlinked_dir fixture tests
         run: bash tests/backup-fixtures.sh
+
+      - name: pomo fixture tests
+        run: bash tests/pomo-fixtures.sh
 
   bootstrap-dry-run:
     needs: shellcheck

@@ -121,7 +121,7 @@ if [ "$AUTO_MODE" = false ]; then
     echo "  1) Linux (Native, Debian/Fedora/Void/Arch/...)"
     echo "  2) WSL (Windows Subsystem for Linux)"
     echo "  3) macOS"
-    echo "  4) DevPod / Container (Ephemeral)"
+    echo "  4) Container (Ephemeral)"
     echo "  5) Windows Git Bash"
     # Force read from tty just in case
     read -r -p "Enter choice [1-5] (Default: $DEFAULT_ENV): " env_choice </dev/tty

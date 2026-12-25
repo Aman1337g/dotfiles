@@ -59,7 +59,7 @@ run_step() {
 }
 
 # --- shellcheck (via the official image, so no local install needed) ---
-SHELLCHECK_TARGETS=(setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/local-matrix.sh)
+SHELLCHECK_TARGETS=(setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/pomo-fixtures.sh tests/local-matrix.sh)
 run_step "shellcheck" "$LOG_DIR/shellcheck.log" \
   "$RUNTIME" run --rm -v "${REPO_ROOT}:/mnt:ro${MOUNT_SUFFIX}" -w /mnt \
   docker.io/koalaman/shellcheck:stable "${SHELLCHECK_TARGETS[@]}"
@@ -69,6 +69,9 @@ run_step "detect-fixtures" "$LOG_DIR/detect-fixtures.log" bash "$SCRIPT_DIR/dete
 
 # --- under_symlinked_dir tests (native; builds a throwaway $HOME with real symlinks) ---
 run_step "backup-fixtures" "$LOG_DIR/backup-fixtures.log" bash "$SCRIPT_DIR/backup-fixtures.sh"
+
+# --- pomo argument handling (native; sources bash/.bash_aliases, never starts a timer) ---
+run_step "pomo-fixtures" "$LOG_DIR/pomo-fixtures.log" bash "$SCRIPT_DIR/pomo-fixtures.sh"
 
 # --- Per-distro bootstrap dry-run, twice (idempotency), then verify tools resolved ---
 # Each image's default shell may be sh/dash (lacks process substitution, arrays, etc.), so
@@ -158,7 +161,7 @@ echo "===================================="
 echo " RESULTS"
 echo "===================================="
 overall=0
-for label in shellcheck detect-fixtures backup-fixtures debian-12 ubuntu-24.04 fedora-40 archlinux-latest; do
+for label in shellcheck detect-fixtures backup-fixtures pomo-fixtures debian-12 ubuntu-24.04 fedora-40 archlinux-latest; do
   status="${RESULTS[$label]:-FAIL}"
   printf '%-20s %s\n' "$label" "$status"
   [ "$status" = "PASS" ] || overall=1

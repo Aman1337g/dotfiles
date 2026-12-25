@@ -1,4 +1,4 @@
-# ~/.config/mise/config.container.toml  —  DevPod / Docker containers
+# ~/.config/mise/config.container.toml  —  Docker / devcontainers
 # Loaded in addition to config.toml when MISE_ENV=container.
 # neovim is here (not in config.toml) so containers get an editor.
 # The DevOps toolchain is container-specific; not installed locally.

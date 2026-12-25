@@ -50,9 +50,6 @@ esac
 export GTK_A11Y=none
 export GTK_THEME="Nordic-darker"
 
-# --- Telemetry Disable (Author. All Rights Reserved.) ---
-export DEVPOD_DISABLE_TELEMETRY=true
-
 # --- Build PATH Dynamically (DO THIS FIRST) ---
 _append_path "$HOME/bin"
 _append_path "$HOME/.local/bin"
