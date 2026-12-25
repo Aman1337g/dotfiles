@@ -167,7 +167,7 @@ if [ "$ENV_TYPE" = "wsl" ]; then
   fi
 fi
 
-# Native Docker Engine + DevPod CLI, shared across every native-Linux package manager.
+# Native Docker Engine, shared across every native-Linux package manager.
 # Skipped inside containers/WSL, where Docker is either unavailable or host-provided.
 _install_linux_lifelines() {
   if [ "$ENV_TYPE" != "container" ] && [ "$ENV_TYPE" != "wsl" ] && ! _has docker; then
@@ -183,28 +183,6 @@ _install_linux_lifelines() {
     fi
     _sudo usermod -aG docker "${USER:-$(id -un)}"
     echo "⚠️ Docker installed. (Log out and back in for group permissions to apply)."
-  fi
-
-  if ! _has devpod; then
-    echo "🚀 Installing DevPod CLI..."
-    case "$(uname -m)" in
-    x86_64) _devpod_arch=amd64 ;;
-    aarch64 | arm64) _devpod_arch=arm64 ;;
-    *) _devpod_arch="" ;;
-    esac
-    if [ -z "$_devpod_arch" ]; then
-      echo "⚠️  Unsupported CPU ($(uname -m)) for DevPod; skipping."
-    else
-      _devpod_tmp="$(mktemp -d)"
-      # TODO: pin version + checksum instead of trusting the latest release.
-      if curl -fsSL -o "$_devpod_tmp/devpod" "https://github.com/loft-sh/devpod/releases/latest/download/devpod-linux-${_devpod_arch}"; then
-        _sudo install -c -m 0755 "$_devpod_tmp/devpod" /usr/local/bin/devpod \
-          || echo "⚠️  DevPod install failed; continuing."
-      else
-        echo "⚠️  DevPod download failed; continuing."
-      fi
-      rm -rf "$_devpod_tmp"
-    fi
   fi
 }
 

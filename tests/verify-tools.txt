@@ -3,6 +3,7 @@
 stow
 zoxide
 fzf
+tmux
 starship
 mise
 node

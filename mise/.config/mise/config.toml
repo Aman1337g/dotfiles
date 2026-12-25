@@ -9,7 +9,7 @@
 #   config.linux.toml     — Debian / Ubuntu / WSL / Alpine
 #   config.mac.toml       — macOS
 #   config.windows.toml   — Git Bash / MSYS  (disables tools Winget handles)
-#   config.container.toml — DevPod / Docker  (adds DevOps toolchain)
+#   config.container.toml — Docker / devcontainers  (adds DevOps toolchain)
 #   config.termux.toml    — Android / Termux (disables pkg-managed tools)
 
 [tools]

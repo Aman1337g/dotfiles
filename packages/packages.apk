@@ -5,3 +5,4 @@ unzip
 stow
 build-base
 jq
+tmux

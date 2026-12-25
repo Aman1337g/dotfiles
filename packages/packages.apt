@@ -8,4 +8,5 @@ ca-certificates
 jq
 zoxide
 fzf
+tmux
 fontconfig

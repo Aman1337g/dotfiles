@@ -1,6 +1,6 @@
 # 💻 Aman's Dotfiles
 
-A production-grade, cross-platform collection of dotfiles and environment configurations. Built for speed, portability, and robust fallback handling across Debian/Ubuntu, Fedora, Arch Linux (and derivatives: Manjaro, EndeavourOS, CachyOS, Garuda, ArcoLinux), Void Linux, macOS, Alpine, Windows (WSL/Git Bash), Android (Termux), and Ephemeral Containers (DevPod/Docker).
+A production-grade, cross-platform collection of dotfiles and environment configurations. Built for speed, portability, and robust fallback handling across Debian/Ubuntu, Fedora, Arch Linux (and derivatives: Manjaro, EndeavourOS, CachyOS, Garuda, ArcoLinux), Void Linux, macOS, Alpine, Windows (WSL/Git Bash), Android (Termux), and Ephemeral Containers (Docker/devcontainers).
 
 > AI assistants: see [AGENTS.md](AGENTS.md).
 
@@ -12,7 +12,8 @@ A production-grade, cross-platform collection of dotfiles and environment config
 * **Smart Environment Detection:** Uses a 3-tier detection system (Flags → Interactive Prompt → Wayland/X11 Heartbeat) to automatically decide whether to stow heavy GUI desktop apps (Kitty, Sway, Qutebrowser, Zathura) or keep the environment headless.
 * **Idempotent Stow Runway:** Safely clears the runway for GNU Stow by detecting existing physical configurations and moving them to timestamped backup directories under `~/.local/state/dotfiles/backups/`, keeping only the 5 most recent runs.
 * **Git Identity Switcher:** The `gtog` shell function handles seamless switching between personal and work Git identities — including SSH key selection, remote URL mode (SSH vs. HTTPS), and credential routing — without leaving the terminal.
-* **Stock tmux, Smarter Sessions:** tmux keeps every default (prefix `C-b`, no plugins). `tm [name]` attaches to or creates a session named after the current git repo or directory (switching client instead of nesting when already inside tmux); `tl` lists sessions.
+* **Stock tmux, Smarter Sessions:** tmux (installed by the native package manager) keeps every default (prefix `C-b`, no plugins). `tm [name]` attaches to or creates a session named after the current git repo or directory (switching client instead of nesting when already inside tmux); `tl` lists sessions.
+* **Pomodoro Timer:** `pomo ["Task"] [work] [break] [cycles] [long_break]` (minutes; defaults 25/5/4/15) runs a foreground countdown with desktop notifications or a Windows sound on WSL. Enter skips a countdown, Ctrl-C stops it; finished sessions go to `~/pomodoro_log.md`, and `pomo-stats [n]` shows the last ones.
 * **WSL Interop Recovery:** `wslfix` re-registers the `WSLInterop` binfmt entry when `*.exe` calls fail with `Exec format error` (another distro's shutdown can wipe it on WSL < 3.0.5). It runs only when invoked, asks for `sudo` only if a fix is needed, and is a no-op when interop is healthy.
 * **Nord Everywhere:** Unified Nord color palette applied consistently across Kitty, Sway WM, Qutebrowser, Starship prompt, Neovim, Yazi, and Zathura.
 
@@ -64,7 +65,7 @@ A production-grade, cross-platform collection of dotfiles and environment config
 |---|---|
 | Neovim, Starship, FZF, Zoxide, Eza, Bat, Yazi, Node.js, Python, `usage`, Topgrade | All (universal) |
 | ripgrep, fd, Python 3.12 | Linux |
-| Terraform, kubectl, Helm, AWS CLI | Container/DevPod |
+| Terraform, kubectl, Helm, AWS CLI | Container |
 | Neovim, Eza, FZF (disabled — use winget) | Windows |
 
 ---
@@ -102,7 +103,7 @@ curl -sL https://raw.githubusercontent.com/Aman1337g/dotfiles/main/setup | bash
 
 **Automated / CI Mode:**
 
-To bypass the interactive GUI prompts (perfect for DevPod `postCreateCommand` hooks), pass the automation flags directly to the piped script:
+To bypass the interactive GUI prompts (perfect for devcontainer `postCreateCommand` hooks), pass the automation flags directly to the piped script:
 
 ```bash
 curl -sL https://raw.githubusercontent.com/Aman1337g/dotfiles/main/setup | bash -s -- --auto --env=container
