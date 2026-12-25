@@ -602,7 +602,8 @@ pomo-stats() {
 pomo() (
   if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
     echo "Usage: pomo [\"Task\"] [work_min=25] [break_min=5] [cycles=4] [long_break_min=15]"
-    echo "  Enter skips the current countdown, Ctrl-C stops. Log: ~/pomodoro_log.md (pomo-stats)"
+    echo "  p/Space pauses or resumes, Enter skips the current countdown, Ctrl-C stops."
+    echo "  Log: ~/pomodoro_log.md (pomo-stats)"
     exit 0
   fi
   task="${1:-General Focus}" work="${2:-25}" break_duration="${3:-5}" cycles="${4:-4}" long_break="${5:-15}"
@@ -612,22 +613,33 @@ pomo() (
   log_file="$HOME/pomodoro_log.md"
 
   GREEN='\033[0;32m' YELLOW='\033[1;33m' CYAN='\033[0;36m' BOLD='\033[1m' RESET='\033[0m'
-  trap 'printf "\n⏹  Pomodoro stopped.\n"; exit 130' INT
+  # read -s turns echo off; Ctrl-C mid-read would leave the terminal that way, so restore it.
+  tty_state=""
+  [[ -t 0 ]] && tty_state=$(stty -g 2>/dev/null)
+  trap '[[ -n "$tty_state" ]] && stty "$tty_state" 2>/dev/null; printf "\n⏹  Pomodoro stopped.\n"; exit 130' INT
 
-  # Live countdown: $1 minutes in colour $2; Enter skips the rest.
+  # Live countdown: $1 minutes in colour $2. p/Space pauses (the clock stops), Enter skips the rest.
   countdown() {
-    local secs=$(($1 * 60))
+    local secs=$(($1 * 60)) paused=0 key
     while ((secs > 0)); do
-      printf "\r%b⏳ %02d:%02d%b  [Enter to skip] " "$2" $((secs / 60)) $((secs % 60)) "$RESET"
+      if ((paused)); then
+        printf "\r%b⏸  %02d:%02d%b  [p resume · Enter skip] " "$2" $((secs / 60)) $((secs % 60)) "$RESET"
+      else
+        printf "\r%b⏳ %02d:%02d%b  [p pause · Enter skip]  " "$2" $((secs / 60)) $((secs % 60)) "$RESET"
+      fi
       if [[ -t 0 ]]; then
-        if IFS= read -r -t 1; then
-          printf "\r%-50s\r" " "
-          return 0
+        # -n1: react to a single key; a timeout (no key) returns nonzero and just ticks the clock.
+        if IFS= read -rsn1 -t 1 key; then
+          case "$key" in
+            '') printf "\r%-50s\r" " "; return 0 ;; # Enter
+            p | P | ' ') paused=$((!paused)); continue ;;
+            *) continue ;; # other keys: ignore, and don't count the partial second
+          esac
         fi
       else
-        sleep 1 # no terminal to read Enter from; read would return at once and race the timer
+        sleep 1 # no terminal to read keys from; read would return at once and race the timer
       fi
-      ((secs--))
+      ((paused)) || ((secs--))
     done
     printf "\r%-50s\r\n" " "
   }
