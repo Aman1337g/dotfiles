@@ -704,8 +704,8 @@ pomo() (
 
       echo -e "\n${BOLD}📊 Session Summary${RESET}"
       printf "   %-16s %s\n" "Task:" "$task"
-      printf "   %-16s %d min\n" "Focus time:" "$total_mins"
-      printf "   %-16s %d min\n" "Total elapsed:" "$elapsed"
+      printf "   %-16s %d min\n" "Planned focus:" "$total_mins"
+      printf "   %-16s %d min (incl. pauses/away)\n" "Wall clock:" "$elapsed"
       printf "   %-16s %d\n" "Cycles:" "$cycles"
       echo -e "${CYAN}📝 Logged → $log_file${RESET}"
 
