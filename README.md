@@ -12,7 +12,9 @@ A production-grade, cross-platform collection of dotfiles and environment config
 * **Smart Environment Detection:** Uses a 3-tier detection system (Flags → Interactive Prompt → Wayland/X11 Heartbeat) to automatically decide whether to stow heavy GUI desktop apps (Kitty, Sway, Qutebrowser, Zathura) or keep the environment headless.
 * **Idempotent Stow Runway:** Safely clears the runway for GNU Stow by detecting existing physical configurations and moving them to timestamped backup directories under `~/.local/state/dotfiles/backups/`, keeping only the 5 most recent runs.
 * **Git Identity Switcher:** The `gtog` shell function handles seamless switching between personal and work Git identities — including SSH key selection, remote URL mode (SSH vs. HTTPS), and credential routing — without leaving the terminal.
-* **Nord Everywhere:** Unified Nord color palette applied consistently across Kitty, Sway WM, Tmux (via `nord-tmux`), Qutebrowser, Starship prompt, Neovim, Yazi, and Zathura.
+* **Stock tmux, Smarter Sessions:** tmux keeps every default (prefix `C-b`, no plugins). `tm [name]` attaches to or creates a session named after the current git repo or directory (switching client instead of nesting when already inside tmux); `tl` lists sessions.
+* **WSL Interop Recovery:** `wslfix` re-registers the `WSLInterop` binfmt entry when `*.exe` calls fail with `Exec format error` (another distro's shutdown can wipe it on WSL < 3.0.5). It runs only when invoked, asks for `sudo` only if a fix is needed, and is a no-op when interop is healthy.
+* **Nord Everywhere:** Unified Nord color palette applied consistently across Kitty, Sway WM, Qutebrowser, Starship prompt, Neovim, Yazi, and Zathura.
 
 ---
 
@@ -48,7 +50,7 @@ A production-grade, cross-platform collection of dotfiles and environment config
 ├── scripts/                     # 21 utility scripts (sync_certs, upgrade, cleanup, define, …)
 ├── starship/                    # starship.toml - Nord powerline prompt
 ├── sway/                        # Sway WM config (Nord, gaps, floating rules, wofi)
-├── tmux/                        # .tmux.conf (C-s prefix, nord-tmux, Alt+hjkl panes)
+├── tmux/                        # .tmux.conf (stock tmux defaults; `tm`/`tl` helpers in bash)
 ├── windows-terminal/            # settings.json (copied, not symlinked)
 ├── yazi/                        # Yazi file manager config, theme, keymap, plugins
 └── zathura/                     # zathurarc PDF viewer config

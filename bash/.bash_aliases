@@ -442,6 +442,105 @@ alias m='mocp'
 alias anime='ani-cli -d '
 
 # ==========================================
+# tmux Sessions (tmux defaults stay untouched)
+# ==========================================
+alias tl='tmux ls'
+# tm [name]: attach to session `name`, creating it if needed. Without a name it uses the git repo
+# (or current directory) name and starts in the repo root; `tm name` starts in $PWD.
+# Inside tmux it switches client instead of nesting a session.
+tm() {
+  _has tmux || { echo "❌ tmux is not installed"; return 1; }
+  local name="${1:-}" dir="$PWD" spath
+  if [[ -z "$name" ]]; then
+    dir="$(git rev-parse --show-toplevel 2>/dev/null)" || dir="$PWD"
+    name="${dir##*/}"
+  fi
+  name="${name//[.:]/_}" # '.' and ':' are tmux target separators: such a session can't be targeted
+  name="${name:-main}"   # $PWD=/ leaves nothing
+  if ! tmux has-session -t "=$name" 2>/dev/null; then
+    tmux new-session -d -s "$name" -c "$dir" || return 1
+  elif [[ -z "${1:-}" ]]; then
+    # Two repos with the same basename share a name: don't silently drop into the other one.
+    spath="$(tmux display-message -p -t "=$name:" '#{session_path}')"
+    if [[ "$spath" != "$dir" ]]; then
+      echo "❌ Session '$name' belongs to $spath: 'tm $name' attaches anyway, 'tm <other-name>' makes a new one"
+      return 1
+    fi
+  fi
+  # $TMUX alone can be inherited (e.g. an editor started from a pane); only switch when this
+  # terminal really is that pane, otherwise switch-client would hijack another terminal.
+  if [[ -n "${TMUX:-}" && -n "${TMUX_PANE:-}" &&
+    "$(tmux display-message -p -t "$TMUX_PANE" '#{pane_tty}' 2>/dev/null)" == "$(tty)" ]]; then
+    tmux switch-client -t "=$name"
+  else
+    env -u TMUX -u TMUX_PANE tmux attach-session -t "=$name"
+  fi
+}
+# Quote each name ourselves: compgen -W would expand $(...) in a session name and split on spaces.
+_tm_complete() {
+  ((COMP_CWORD == 1)) || return 0
+  local s q cur="${COMP_WORDS[COMP_CWORD]}"
+  while IFS= read -r s; do
+    [[ "$s" == "$cur"* ]] || continue
+    printf -v q '%q' "$s"
+    COMPREPLY+=("$q")
+  done < <(tmux list-sessions -F '#S' 2>/dev/null)
+}
+complete -F _tm_complete tm
+
+# ==========================================
+# WSL Interop Recovery
+# ==========================================
+# wslfix: restore Windows interop after "cannot execute binary file: Exec format error" on *.exe.
+# Another distro's systemd shutdown can wipe the shared binfmt_misc entries (WSL bug, fixed in
+# WSL 3.0.5). Explicit command only: it asks for sudo, so it never runs at shell startup.
+wslfix() {
+  local bf=/proc/sys/fs/binfmt_misc entry state="" fix
+  if [[ ! -r /proc/version || "$(</proc/version)" != *[Mm]icrosoft* ]]; then
+    echo "❌ Not running inside WSL"
+    return 1
+  fi
+  if [[ ! -e "$bf/register" ]]; then
+    echo "❌ binfmt_misc is not mounted at $bf"
+    return 1
+  fi
+  # The wipe leaves status enabled; "disabled" means someone switched off every handler on purpose.
+  if [[ "$(<"$bf/status")" != enabled ]]; then
+    echo "❌ binfmt_misc is disabled globally ($bf/status); not re-enabling every handler"
+    return 1
+  fi
+  for entry in "$bf/WSLInterop" "$bf/WSLInterop-late"; do # some WSL builds use the -late name
+    [[ -e "$entry" ]] && break
+    entry=""
+  done
+  if [[ -n "$entry" ]]; then
+    read -r state <"$entry"
+    if [[ "$state" == enabled ]]; then
+      echo "✅ ${entry##*/} is already registered and enabled"
+      return 0
+    fi
+    fix="echo 1 > $entry"
+  else
+    entry="$bf/WSLInterop"
+    fix="echo ':WSLInterop:M::MZ::/init:P' > $bf/register"
+  fi
+  local -a priv=(sudo)
+  ((EUID == 0)) && priv=()
+  echo "→ ${priv[*]:+${priv[*]} }sh -c \"$fix\""
+  if ! "${priv[@]}" sh -c "$fix"; then
+    echo "❌ Could not restore WSLInterop (sudo or write failed)"
+    return 1
+  fi
+  { read -r state <"$entry"; } 2>/dev/null || state=""
+  if [[ "$state" == enabled ]]; then
+    echo "✅ ${entry##*/} restored"
+  else
+    echo "❌ ${entry##*/} is still not enabled"
+    return 1
+  fi
+}
+
+# ==========================================
 # Utilities & Maintenance
 # ==========================================
 alias mx='chmod a+x'
