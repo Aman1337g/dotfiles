@@ -13,7 +13,7 @@ A Bash + GNU Stow + `mise`-first dotfiles bootstrapper. Targets Linux (apt/dnf/x
 - `packages/` — declarative manifests, one package per line, `#` comments allowed.
 - `packages.<mgr>` (base lifelines) and `gui.<mgr>` (desktop extras, `install_tools --gui`). `Brewfile`/`winget.json` stay in their native formats.
 - `os/` — platform-exclusive assets that aren't full Stow packages (e.g. `os/wsl/sysctl.conf`).
-- `tests/` — `detect-fixtures.sh` + `fixtures/os-release.*`, `backup-fixtures.sh` (Stow-fold guard), `pomo-fixtures.sh`, `tmux-fixtures.sh`, `local-matrix.sh`, `verify-tools.txt`.
+- `tests/` — `detect-fixtures.sh` + `fixtures/os-release.*`, `backup-fixtures.sh` (Stow-fold guard), `pomo-fixtures.sh`, `tmux-fixtures.sh`, `define-fixtures.sh` + `fixtures/define/`, `local-matrix.sh`, `verify-tools.txt`.
 - `.github/` — `workflows/ci.yml`, `dependabot.yml`.
 - Entry points: `setup` (orchestrator: clone -> detect -> link -> install), `install_tools` (package manager + mise), `link` (manual symlink fallback, no Stow needed).
 
@@ -21,6 +21,7 @@ A Bash + GNU Stow + `mise`-first dotfiles bootstrapper. Targets Linux (apt/dnf/x
 - `bash tests/detect-fixtures.sh` — fast, no container; asserts `detect_pkg_mgr` against 9 fixture `/etc/os-release` files.
 - `bash tests/backup-fixtures.sh` — fast, no container; asserts `under_symlinked_dir` in a throwaway `$HOME`. Stow folds a missing dir into one symlink into the repo, so `setup`/`link` must never back up or remove a path under it (that would move the repo's own file).
 - `bash tests/pomo-fixtures.sh` — fast, no tty; asserts `pomo` argument validation and `pomo-stats` by sourcing `bash/.bash_aliases`.
+- `bash tests/define-fixtures.sh` — fast, needs `python3`; points `scripts/scripts/define` at a local mock (`DEFINE_WIKTIONARY_URL`/`DEFINE_FREEDICT_URL`) serving synthetic `tests/fixtures/define` responses (`<file>.status` sets the HTTP code). Never point it at the live APIs.
 - `bash tests/tmux-fixtures.sh` — needs tmux, private sockets only; asserts `.tmux.conf` loads cleanly, key bindings/prefix equal stock, and only display options change. CI runs it per distro.
 - `bash tests/local-matrix.sh` — shellcheck + fixtures + a full `setup --auto --env=container` dry-run (x2, idempotency) on debian-12/ubuntu-24.04/fedora-40/archlinux-latest, via podman or docker (auto-picked).
 - `podman run --rm -v "$PWD":/mnt:ro -w /mnt docker.io/koalaman/shellcheck:stable <files>` — shellcheck without installing it locally.

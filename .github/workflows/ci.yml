@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: shellcheck
-        run: shellcheck setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/pomo-fixtures.sh tests/tmux-fixtures.sh tests/local-matrix.sh
+        run: shellcheck setup install_tools link lib/detect.sh lib/backup.sh tests/detect-fixtures.sh tests/backup-fixtures.sh tests/pomo-fixtures.sh tests/tmux-fixtures.sh tests/define-fixtures.sh tests/local-matrix.sh scripts/scripts/define
 
       - name: detect_pkg_mgr fixture tests
         run: bash tests/detect-fixtures.sh
@@ -28,6 +28,9 @@ jobs:
 
       - name: pomo fixture tests
         run: bash tests/pomo-fixtures.sh
+
+      - name: define fixture tests
+        run: bash tests/define-fixtures.sh
 
   # The bootstrap job moves Debian to testing (newer tmux), so check the oldest tmux we claim on its own.
   tmux-oldest:

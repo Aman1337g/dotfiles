@@ -1,77 +1,367 @@
 #!/usr/bin/env bash
-# define - Fetches definition of a word (Dual-mode: CLI & GUI)
+# define - Look up an English word on Wiktionary (Free Dictionary API as a fallback).
+#
+# Exit status: 0 found, 1 no definition, 2 usage/dependency error, 3 dictionaries unavailable.
+# Data: Wiktionary (CC BY-SA 4.0); fallback api.dictionaryapi.dev (Wiktionary data, CC BY-SA 3.0).
+# Tests: tests/define-fixtures.sh (mocked responses via DEFINE_WIKTIONARY_URL / DEFINE_FREEDICT_URL).
 
 set -euo pipefail
 export GTK_A11Y=none
 
-# Detect if we are running inside a visible terminal
-IS_CLI=0
-if [ -t 1 ]; then IS_CLI=1; fi
+WIKT_URL="${DEFINE_WIKTIONARY_URL:-https://en.wiktionary.org}"
+FREE_URL="${DEFINE_FREEDICT_URL:-https://api.dictionaryapi.dev}"
+# Wikimedia's User-Agent policy asks for a descriptive agent with a contact URL.
+UA="dotfiles-define/2.0 (https://github.com/Aman1337g/dotfiles)"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/define"
+CACHE_DAYS="${DEFINE_CACHE_DAYS:-14}"
+case "$CACHE_DAYS" in '' | *[!0-9]*) CACHE_DAYS=14 ;; esac
 
-# --- Smart Error Handler ---
-send_error() {
-  if [ "$IS_CLI" -eq 1 ]; then
-    echo -e "❌ \033[1;31mError:\033[0m $1" >&2
-  else
-    command -v notify-send >/dev/null 2>&1 && notify-send -t 3000 "Dictionary Error" "$1" -h int:transient:1 || true
-    command -v zenity >/dev/null 2>&1 && zenity --error --text="$1" --title="Error" 2>/dev/null || true
-  fi
-  exit 1
+usage() {
+  cat <<'EOF'
+Usage: define [-a|--all] [-p|--plain] [--gui] [word ...]
+
+Looks up an English word on Wiktionary. Without a word, uses the primary
+selection or clipboard (for desktop keybindings).
+
+  -a, --all    every sense with an example each (default: 3 per part of speech)
+  -p, --plain  no colour or line wrapping (same when output is not a terminal;
+               NO_COLOR turns off colour only)
+      --gui    show the result in a zenity window (implied when started with no
+               terminal and no word, e.g. from a keybinding)
+      --       end of options (define -- -ism)
+
+A selection is limited to a short phrase so the clipboard is not sent out by
+accident; a capitalised selection ("Apple" at the start of a sentence) tries
+the lower-case entry first. Results are cached in ${XDG_CACHE_HOME:-~/.cache}/define for DEFINE_CACHE_DAYS
+days (default 14; 0 disables the cache).
+EOF
 }
 
-# --- Dependencies ---
-command -v curl >/dev/null 2>&1 || send_error "'curl' is required."
-command -v jq >/dev/null 2>&1 || send_error "'jq' is required."
+ALL=false PLAIN=0 GUI=0
+words=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -a | --all) ALL=true ;;
+    -p | --plain) PLAIN=1 ;;
+    --gui) GUI=1 ;;
+    -h | --help) usage; exit 0 ;;
+    --) shift; words+=("$@"); break ;;
+    -?*) printf 'define: unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+    *) words+=("$1") ;;
+  esac
+  shift
+done
 
-# --- Input Resolution ---
-WORD="${1:-}"
+# A keybinding starts us with no terminal on either end and no word: answer in a window.
+if [ "$GUI" -eq 0 ] && [ "${#words[@]}" -eq 0 ] && [ ! -t 0 ] && [ ! -t 1 ] &&
+  { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && command -v zenity >/dev/null 2>&1; then
+  GUI=1
+fi
 
-# Fallback to clipboard if no argument is passed
-if [ -z "$WORD" ]; then
-  if command -v wl-paste >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
-    WORD=$(wl-paste -p 2>/dev/null || wl-paste) # Try primary selection, then clipboard
-  elif command -v xclip >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
-    WORD=$(xclip -o -selection primary 2>/dev/null || xclip -o -selection clipboard 2>/dev/null)
-  elif command -v pbpaste >/dev/null 2>&1; then
-    WORD=$(pbpaste)
-  else
-    send_error "No word provided and clipboard tools are unavailable."
+fail() { # fail <exit status> <message>
+  if [ "$GUI" -eq 1 ]; then
+    # Both read the text as Pango markup: a selected "R&D" or "<b" would garble it.
+    local m="${2//&/\&amp;}"
+    m="${m//</\&lt;}" m="${m//>/\&gt;}"
+    if command -v notify-send >/dev/null 2>&1; then
+      notify-send -t 3000 -h int:transient:1 "define" "$m" || true
+    elif command -v zenity >/dev/null 2>&1; then
+      zenity --error --title="define" --text="$m" 2>/dev/null || true
+    fi
+  fi
+  printf 'define: %s\n' "$2" >&2
+  exit "$1"
+}
+
+command -v curl >/dev/null 2>&1 || fail 2 "'curl' is required."
+command -v jq >/dev/null 2>&1 || fail 2 "'jq' is required."
+if [ "$GUI" -eq 1 ]; then command -v zenity >/dev/null 2>&1 || fail 2 "'zenity' is required for --gui."; fi
+
+B="" D="" P="" R="" WIDTH=0
+if [ "$PLAIN" -eq 0 ] && [ "$GUI" -eq 0 ] && [ -t 1 ]; then
+  WIDTH=$(tput cols 2>/dev/null || echo 80)
+  case "$WIDTH" in '' | *[!0-9]*) WIDTH=80 ;; esac
+  if [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+    B=$'\033[1m' D=$'\033[2m' P=$'\033[36m' R=$'\033[0m'
   fi
 fi
 
-# Clean the string (remove newlines/trailing spaces)
-WORD=$(echo "$WORD" | tr -d '\n' | xargs)
-[ -z "$WORD" ] && send_error "No word selected or provided."
-
-# --- Fetch & Parse ---
-# Use '|| true' so curl failing doesn't trigger 'set -e' pipeline death; we handle it manually
-query=$(curl -s --max-time 5 "https://api.dictionaryapi.dev/api/v2/entries/en/$WORD" || true)
-
-if [ -z "$query" ] || echo "$query" | grep -q -i "No Definitions Found"; then
-  send_error "No definitions found for '$WORD'."
+# --- Input -------------------------------------------------------------------
+WORD="${words[*]-}" FROM_CLIP=0
+if [ -z "$WORD" ]; then
+  FROM_CLIP=1
+  if command -v wl-paste >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    WORD=$(wl-paste -p 2>/dev/null || wl-paste 2>/dev/null || true)
+  elif command -v xclip >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+    WORD=$(xclip -o -selection primary 2>/dev/null || xclip -o -selection clipboard 2>/dev/null || true)
+  elif command -v pbpaste >/dev/null 2>&1; then
+    WORD=$(pbpaste || true)
+  else
+    fail 2 "no word given and no clipboard tool available."
+  fi
 fi
 
-# Extract up to 3 definitions and their examples
-definitions=$(echo "$query" | jq -r '
-  if type == "array" and length > 0 then
-    [ .[].meanings[] | .partOfSpeech as $pos | .definitions[] | {pos: $pos, def: .definition, ex: .example} ] | .[:3] |
-    .[] | "  • \(.pos): \(.def)" + (if (.ex != null and .ex != "") then "\n      Example: \"\(.ex)\"" else "" end)
-  else
-    empty
+# Collapse whitespace and trim sentence punctuation picked up with a selection ("word," “word” word…).
+# Multi-byte marks are whole alternatives, so a byte-wise (C locale) sed cannot split a character.
+# shellcheck disable=SC1112 # the typographic quotes are literal trim characters
+EDGE='(“|”|‘|’|«|»|…|—|–|[][ (){}".,;:!?])+'
+# Web selections often carry a no-break or zero-width space, which byte-wise tr does not see.
+WORD="${WORD//$'\xc2\xa0'/ }" WORD="${WORD//$'\xe2\x80\x8b'/}"
+WORD=$(printf '%s' "$WORD" | tr -s '[:space:]' ' ' | sed -E "s/^$EDGE//; s/$EDGE\$//")
+[ -n "$WORD" ] || fail 2 "nothing to look up."
+[ "${#WORD}" -le 100 ] || fail 2 "input is too long for a dictionary lookup."
+# Locale-independent: also rejects C1 controls (U+0080-U+009F), which [[:cntrl:]] misses in the C locale.
+if jq -en --arg s "$WORD" '$s | test("[\\x{0}-\\x{1f}\\x{7f}-\\x{9f}]")' >/dev/null; then
+  fail 2 "input contains control characters."
+fi
+if [ "$FROM_CLIP" -eq 1 ]; then
+  read -ra _w <<<"$WORD"
+  if [ "${#WORD}" -gt 40 ] || [ "${#_w[@]}" -gt 5 ]; then
+    fail 2 "selection does not look like a word (max 5 words / 40 characters); pass it as an argument instead."
+  fi
+fi
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+if [ "$CACHE_DAYS" -gt 0 ] && [ -d "$CACHE_DIR" ]; then
+  find "$CACHE_DIR" -type f -mtime +"$CACHE_DAYS" -delete 2>/dev/null || true
+fi
+
+# --- jq programs ---------------------------------------------------------------
+# shellcheck disable=SC2016 # jq programs, not shell expansions
+JQ_LIB='
+def decode:
+  gsub("&#(?<n>[0-9]+);"; [.n | tonumber] | implode)
+  | gsub("&#x27;"; "\u0027") | gsub("&nbsp;"; " ") | gsub("&quot;"; "\"")
+  | gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&amp;"; "&");
+# Remote text must not drive the terminal: drop C0/C1 controls (ESC, CSI) after folding whitespace.
+def safe: gsub("\\s+"; " ") | gsub("[\\x{0}-\\x{1f}\\x{7f}-\\x{9f}]"; "");
+# Sub-senses arrive both nested in their parent (<ol>...) and as separate entries: keep one copy.
+# Inline TemplateStyles (<style>.mw-parser-output ...</style>) carry CSS text, not words.
+def clean:
+  gsub("<style[^>]*>[\\s\\S]*?</style>"; "")
+  | sub("<(ol|ul|dl)[\\s\\S]*$"; "") | gsub("<[^>]*>"; "") | decode
+  | safe | gsub(" (?<p>[.,;:!?)])"; .p) | gsub("\\( "; "(") | sub("^ "; "") | sub(" $"; "");
+def merge_pos:
+  reduce .[] as $g ([];
+    if any(.[]; .pos == $g.pos)
+    then map(if .pos == $g.pos then .senses += $g.senses else . end)
+    else . + [$g] end);
+'
+# Wiktionary page/definition -> {groups:[{pos,senses:[{text,ex,formof,target}]}], stub, target}
+# stub: every non-Symbol sense is a "form of" pointer (e.g. "Alternative letter-case form of Yule").
+# target: set only when the pointers agree on one lemma (axes -> ax / axe / axis stays a list).
+# shellcheck disable=SC2016 # jq program
+JQ_WIKT='
+def ex: (.examples // []) | map(clean) | map(select(length > 0)) | .[0] // null;
+def target:
+  [capture("form-of-definition-link[^>]*>(<[a-z]+[^>]*>)*<a [^>]*title=\"(?<t>[^\"]+)\"").t | decode | safe][0] // null;
+if type != "object" then error("unexpected response") else . end
+| [ (.en // [])[]
+    | { pos: (.partOfSpeech // "Other"),
+        senses: [ .definitions[]? | (.definition // "") as $h
+                  | {text: ($h | clean), ex: ex, formof: ($h | test("form-of-definition")), target: ($h | target)}
+                  | select(.text != "") ] }
+    | select(.senses | length > 0) ]
+| merge_pos
+| { groups: .,
+    stub: ([.[] | select(.pos != "Symbol") | .senses[]] as $s | ($s | length > 0) and ($s | all(.formof))),
+    target: ([.[] | select(.pos != "Symbol") | .senses[] | select(.formof) | .target | values] | unique
+             | if length == 1 then .[0] else null end) }
+'
+# First English IPA from the page wikitext: {{IPA|en|/juːl/|a=RP}} -> /juːl/
+# shellcheck disable=SC2016 # jq program
+JQ_IPA='
+(.source // "" | split("\n")) as $l
+| ($l | index("==English==")) as $i
+| if $i == null then empty else
+    $l[$i + 1:] | (map(test("^==[^=]")) | index(true)) as $e | .[:($e // length)]
+    | [.[] | capture("\\{\\{IPA\\|en\\|(?<a>[^}]*)\\}\\}").a | split("|")[] | select(test("^[/\\[]")) | safe][0] // empty
   end
-' 2>/dev/null || true)
+'
+# dictionaryapi.dev -> same shape as JQ_WIKT, plus ipa/url/license
+JQ_FREE='
+if type != "array" or length == 0 then error("unexpected response") else . end
+| { groups: ([ .[].meanings[]?
+               | { pos: ((.partOfSpeech // "other") | (.[:1] | ascii_upcase) + .[1:]),
+                   senses: [ .definitions[]? | {text: ((.definition // "") | clean), ex: (.example // null | if . then clean else . end), formof: false}
+                             | select(.text != "") ] }
+               | select(.senses | length > 0) ] | merge_pos),
+    stub: false,
+    ipa: ([.[] | .phonetic, (.phonetics[]?.text)] | map(select(type == "string" and . != "") | safe) | .[0] // null),
+    url: ([.[].sourceUrls[]? | strings | safe][0] // null),
+    license: (.[0].license.name // "CC BY-SA 3.0" | tostring | safe) }
+'
+# Lines for the renderer: H<TAB>pos | S<TAB>n<TAB>sense | E<TAB>example | M<TAB>hidden count
+# shellcheck disable=SC2016 # jq program
+JQ_RENDER='
+(.groups | map(select(.pos != "Symbol"))) as $main
+| (if $all or ($main | length) == 0 then .groups else $main end)[]
+| "H\t\(.pos)",
+  ( .senses | (if $all then . else .[:3] end) | to_entries[]
+    | "S\t\(.key + 1)\t\(.value.text)",
+      (select(.value.ex != null and ($all or .key == 0)) | "E\t\(.value.ex)") ),
+  ( select($all | not) | (.senses | length) - 3 | select(. > 0) | "M\t\(.)" )
+'
 
-[ -z "$definitions" ] && send_error "Failed to parse definitions."
+# --- Fetching --------------------------------------------------------------------
+enc() { jq -rn --arg s "$1" '$s | @uri'; }
 
-# --- Output Presentation ---
-if [ "$IS_CLI" -eq 1 ]; then
-  echo -e "\n📖 Definition of \033[1;32m$WORD\033[0m:"
-  echo "$definitions"
-  echo ""
+# fetch <url> <out> [max seconds, default 10]: 0 = HTTP 200, 1 = 404 or 400 (invalid title),
+# 3 = anything else (network, 5xx, 429). On 3, FETCH_ERR says why, for the final error message.
+FETCH_ERR=""
+fetch() {
+  local code crc=0
+  code=$(curl -sS --connect-timeout 4 --max-time "${3:-10}" -A "$UA" -o "$2" -w '%{http_code}' "$1" 2>/dev/null) || crc=$?
+  case "$code" in 200) return 0 ;; 400 | 404) return 1 ;; esac
+  case "$crc" in
+    0) FETCH_ERR="HTTP $code" ;;
+    6) FETCH_ERR="DNS lookup failed" ;;
+    7) FETCH_ERR="connection failed" ;;
+    28) FETCH_ERR="timed out" ;;
+    *) FETCH_ERR="curl error $crc" ;;
+  esac
+  return 3
+}
+
+# cached <key> <url> <out> <jq validity test> [max seconds]: same codes as fetch; only valid 200
+# bodies are cached. Keys mark upper case ("^Yule" vs "yule") so they stay distinct on
+# case-insensitive filesystems.
+cached() {
+  local key url="$2" out="$3" valid="$4" file=""
+  key=$(printf '%s' "$1" | sed 's/[A-Z]/^&/g')
+  if [ "$CACHE_DAYS" -gt 0 ] && [ "${#key}" -le 200 ]; then file="$CACHE_DIR/$key"; fi
+  if [ -n "$file" ] && [ -s "$file" ] && [ -n "$(find "$file" -mtime "-$CACHE_DAYS" 2>/dev/null)" ]; then
+    cp "$file" "$out"
+    return 0
+  fi
+  fetch "$url" "$out" "${5:-}" || return $?
+  jq -e "$valid" "$out" >/dev/null 2>&1 || { FETCH_ERR="malformed response"; return 3; }
+  if [ -n "$file" ]; then
+    { mkdir -p "$CACHE_DIR" && cp "$out" "$file.$$" && mv -f "$file.$$" "$file"; } 2>/dev/null || rm -f "$file.$$"
+  fi
+}
+
+# wikt <title>: 0 = English entry in $TMP/n.json (sets TITLE, IPA), 1 = none, 3 = Wiktionary unusable.
+# Definitions and wikitext (for the pronunciation) are fetched in parallel. The wikitext is the
+# slower request (2 s for "house") and only adds the IPA, so it gets a shorter limit.
+wikt() {
+  local t="${1// /_}" e rc=0 src=0 pid
+  e=$(enc "$t")
+  cached "wikt-src-$e" "$WIKT_URL/w/rest.php/v1/page/$e" "$TMP/src.json" '.source | type == "string"' 4 &
+  pid=$!
+  cached "wikt-def-$e" "$WIKT_URL/api/rest_v1/page/definition/$e" "$TMP/def.json" 'type == "object"' || rc=$?
+  wait "$pid" || src=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  jq "$JQ_LIB $JQ_WIKT" "$TMP/def.json" >"$TMP/n.json" 2>/dev/null || { FETCH_ERR="malformed response"; return 3; }
+  jq -e '.groups | length > 0' "$TMP/n.json" >/dev/null || return 1
+  TITLE="$1" IPA=""
+  if [ "$src" -eq 0 ]; then IPA=$(jq -r "$JQ_LIB $JQ_IPA" "$TMP/src.json" 2>/dev/null || true); fi
+}
+
+# --- Lookup ------------------------------------------------------------------------
+# Wiktionary titles are case-sensitive: try the word as typed, then lower case, then Capitalised.
+# A capitalised selection is usually a sentence start, so it tries lower case first.
+if [ "${BASH_VERSINFO[0]}" -ge 4 ]; then lc="${WORD,,}"; else lc=$(printf '%s' "$WORD" | tr '[:upper:]' '[:lower:]'); fi
+cap="$(printf '%s' "${lc:0:1}" | tr '[:lower:]' '[:upper:]')${lc:1}"
+order=("$WORD" "$lc" "$cap")
+if [ "$FROM_CLIP" -eq 1 ] && [ "$WORD" = "$cap" ]; then order=("$lc" "$WORD"); fi
+TITLE="" IPA="" NOTE="" SOURCE="" status=1 seen=$'\n'
+for c in "${order[@]}"; do
+  case "$seen" in *$'\n'"$c"$'\n'*) continue ;; esac
+  seen+="$c"$'\n'
+  rc=0
+  wikt "$c" || rc=$?
+  if [ "$rc" -ne 1 ]; then status=$rc; break; fi
+done
+WIKT_ERR="$FETCH_ERR"
+
+# A pure "form of" stub (yule -> Yule, colours -> colour) says nothing useful: follow it, up to
+# 3 hops (ax -> axe), never revisiting a title. A failed hop keeps the last entry and says why.
+if [ "$status" -eq 0 ]; then
+  from="$TITLE" pointer="" hops=0 visited=$'\n'"$TITLE"$'\n'
+  while [ "$hops" -lt 3 ] && jq -e '.stub and .target != null' "$TMP/n.json" >/dev/null; do
+    target=$(jq -r '.target' "$TMP/n.json")
+    case "$visited" in *$'\n'"$target"$'\n'*) break ;; esac
+    visited+="$target"$'\n'
+    [ "$hops" -gt 0 ] || pointer=$(jq -r '[.groups[] | select(.pos != "Symbol") | .senses[0].text][0]' "$TMP/n.json")
+    cp "$TMP/n.json" "$TMP/last.json"
+    last_title="$TITLE" last_ipa="$IPA" rc=0
+    wikt "$target" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+      cp "$TMP/last.json" "$TMP/n.json"
+      TITLE="$last_title" IPA="$last_ipa"
+      [ "$rc" -ne 3 ] || NOTE="could not load '$target': $FETCH_ERR"
+      break
+    fi
+    hops=$((hops + 1))
+  done
+  # The note explains the redirect; it is noise when the result is exactly what was typed.
+  if [ "$hops" -gt 0 ] && [ "$TITLE" != "$WORD" ]; then NOTE="$from: $pointer${NOTE:+; $NOTE}"; fi
+  SOURCE="Wiktionary, CC BY-SA 4.0 - $WIKT_URL/wiki/$(enc "${TITLE// /_}")"
+fi
+
+# Free Dictionary API: when Wiktionary is unavailable, and as a second opinion when it has nothing
+# (a retired endpoint answering 404 must not look like an unknown word).
+if [ "$status" -ne 0 ]; then
+  rc=0 FETCH_ERR=""
+  cached "free-$(enc "$lc")" "$FREE_URL/api/v2/entries/en/$(enc "$lc")" "$TMP/free.json" \
+    'type == "array" and length > 0' || rc=$?
+  if [ "$rc" -eq 0 ] && jq "$JQ_LIB $JQ_FREE" "$TMP/free.json" >"$TMP/n.json" 2>/dev/null &&
+    jq -e '.groups | length > 0' "$TMP/n.json" >/dev/null; then
+    TITLE="$lc"
+    IPA=$(jq -r '.ipa // empty' "$TMP/n.json")
+    if [ "$status" -eq 3 ]; then NOTE="Wiktionary unavailable ($WIKT_ERR); using the Free Dictionary API"
+    else NOTE="not found on Wiktionary; using the Free Dictionary API"; fi
+    SOURCE="Free Dictionary API (Wiktionary data), $(jq -r '.license' "$TMP/n.json")$(jq -r '.url // empty | " - " + .' "$TMP/n.json")"
+    status=0
+  elif [ "$status" -eq 3 ] && [ "$rc" -eq 3 ]; then
+    fail 3 "dictionaries unavailable (Wiktionary: $WIKT_ERR; Free Dictionary API: $FETCH_ERR)."
+  elif [ "$status" -eq 3 ]; then
+    fail 1 "no English definition found for '$WORD' (Wiktionary unavailable: $WIKT_ERR; checked the Free Dictionary API)."
+  elif [ "$rc" -eq 3 ]; then
+    fail 1 "no English definition found for '$WORD' on Wiktionary (Free Dictionary API unavailable: $FETCH_ERR)."
+  else
+    fail 1 "no English definition found for '$WORD'."
+  fi
+fi
+
+# --- Output --------------------------------------------------------------------------
+# wrap <prefix> <colour> <text>: hanging indent when writing to a terminal, one line otherwise.
+wrap() {
+  local prefix="$1" colour="$2" text="$3" pad line
+  if [ "$WIDTH" -gt 0 ] && [ $((WIDTH - ${#prefix})) -ge 20 ]; then
+    pad=$(printf '%*s' "${#prefix}" '')
+    printf '%s\n' "$text" | fold -s -w $((WIDTH - ${#prefix} - 1)) | {
+      IFS= read -r line || true
+      printf '%s%s%s%s\n' "$prefix" "$colour" "${line% }" "${colour:+$R}"
+      while IFS= read -r line; do printf '%s%s%s%s\n' "$pad" "$colour" "${line% }" "${colour:+$R}"; done
+    }
+  else
+    printf '%s%s%s%s\n' "$prefix" "$colour" "$text" "${colour:+$R}"
+  fi
+}
+
+render() {
+  if [ -n "$IPA" ]; then printf '%s%s%s  %s\n' "$B" "$TITLE" "$R" "$IPA"; else printf '%s%s%s\n' "$B" "$TITLE" "$R"; fi
+  if [ -n "$NOTE" ]; then wrap "" "$D" "($NOTE)"; fi
+  jq -r --argjson all "$ALL" "$JQ_RENDER" "$TMP/n.json" | while IFS=$'\t' read -r kind a b; do
+    case "$kind" in
+      H) printf '\n%s%s%s\n' "$P" "$a" "$R" ;;
+      S) wrap "  $a. " "" "$b" ;;
+      E) wrap "     " "$D" "\"$a\"" ;;
+      M) printf '  %s(+%s more: define --all)%s\n' "$D" "$a" "$R" ;;
+    esac
+  done
+  printf '\n%sSource: %s%s\n' "$D" "$SOURCE" "$R"
+}
+
+if [ "$GUI" -eq 1 ]; then
+  render >"$TMP/out.txt"
+  zrc=0
+  zenity --text-info --title="define: $TITLE" --width=600 --height=400 --filename="$TMP/out.txt" 2>/dev/null || zrc=$?
+  # 1 = window closed or cancelled; anything else means zenity itself failed.
+  [ "$zrc" -le 1 ] || fail 2 "zenity failed (exit $zrc)."
 else
-  command -v zenity >/dev/null 2>&1 || send_error "Zenity not installed for GUI display."
-  echo "$definitions" | zenity --text-info \
-    --title="Definition: $WORD" \
-    --width=600 \
-    --height=400 2>/dev/null
+  render
 fi
