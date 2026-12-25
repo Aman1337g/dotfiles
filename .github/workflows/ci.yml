@@ -149,3 +149,18 @@ jobs:
           # fastfetch resolves its config from the passwd home (/root), not $HOME (/github/home in container jobs).
           export XDG_CONFIG_HOME="$HOME/.config"
           fastfetch
+
+  # One stable check name for the branch ruleset to require: the matrix legs' names embed
+  # images/commands, so renaming or adding a distro would otherwise strand or skip a required check.
+  bootstrap-result:
+    name: bootstrap-dry-run
+    needs: bootstrap-dry-run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All bootstrap matrix legs succeeded
+        env:
+          RESULT: ${{ needs.bootstrap-dry-run.result }}
+        run: |
+          echo "bootstrap-dry-run matrix result: $RESULT"
+          [ "$RESULT" = success ]
