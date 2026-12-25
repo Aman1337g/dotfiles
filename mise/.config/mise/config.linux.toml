@@ -9,6 +9,9 @@ delta     = "latest"   # git-delta: syntax-highlighted diff pager
 
 # Editor
 neovim    = "latest"
+# nvim-treesitter compiles parsers with this CLI. Mason's copy is on PATH only once Mason loads,
+# so a :Lazy update before that leaves new queries on stale parsers (noice cmdline query errors).
+tree-sitter = "latest"
 
 # System info (the `ff` alias); older Debian/Ubuntu releases don't package it, so provision it here.
 # Untested on Alpine/musl: a failed install only warns (install_tools keeps going).
