@@ -728,6 +728,8 @@ crp() {
     echo "$path" | wl-copy
   elif _has xclip; then
     echo "$path" | xclip -selection clipboard
+  elif _has termux-clipboard-set; then
+    echo "$path" | termux-clipboard-set
   else
     echo "❌ No clipboard utility found."
     return 1
