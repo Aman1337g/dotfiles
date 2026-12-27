@@ -6,6 +6,17 @@ jq
 tmux
 openssh
 stow
+# Native because mise has no Android build for them (see mise/.config/mise/config.termux.toml).
+# `nodejs` is the current line, which is what mise's node "lts" resolves to; it conflicts with `nodejs-lts`.
+python
+python-pip
+nodejs
+# Not provisioned by mise on Termux: git/.gitconfig sets core.pager = delta; rg and fd back nvim's pickers.
+git-delta
+ripgrep
+fd
+fastfetch
+yazi
 # mise.run's glibc build cannot execute on Android ("required file not found"), so use Termux's own build.
 mise
 # termux-clipboard-set (used by `crp`); also needs the Termux:API Android app.

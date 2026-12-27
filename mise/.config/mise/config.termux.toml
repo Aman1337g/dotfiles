@@ -1,9 +1,13 @@
 # ~/.config/mise/config.termux.toml  —  Android (Termux)
 # Loaded in addition to config.toml when MISE_ENV=termux.
 #
-# Termux's pkg manager installs these natively (see TERMUX_BASE in install_tools).
+# Termux's pkg manager installs these natively (see packages/packages.termux).
 # Disabling them here prevents mise from attempting parallel installations that
 # may fail on ARM Android or conflict with the pkg-managed versions.
+#
+# python and node have no Android builds, so mise compiles them from source: that needs a C compiler
+# (absent on Termux) and, for node, a `python` on PATH. `usage` publishes no android/aarch64 artifact
+# and Termux has no package for it; nothing in these dotfiles calls it, so it is simply skipped.
 
 [settings]
-disable_tools = ["eza", "bat", "fzf", "yazi", "neovim"]
+disable_tools = ["eza", "bat", "fzf", "yazi", "neovim", "python", "node", "usage"]

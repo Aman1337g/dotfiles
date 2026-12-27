@@ -339,6 +339,10 @@ echo "========================================"
 echo "🧰 Activating Mise-First Environment"
 echo "========================================"
 
+# Set when an optional step below fails and is tolerated, so the closing banner doesn't claim a clean run.
+# Mandatory failures are untouched: they still abort here under `set -e` and exit non-zero.
+MISE_ISSUES=""
+
 # --- Install Mise CLI ---
 if ! _has mise && [ ! -f "$HOME/.local/bin/mise.exe" ] && [ ! -f "$HOME/.local/bin/mise" ]; then
   echo "⬇️ Downloading Mise..."
@@ -413,14 +417,21 @@ if _has mise || [ -f "$HOME/.local/bin/mise.exe" ] || [ -f "$HOME/.local/bin/mis
     echo "⚠️  One or more mise tools failed to install (see above) — continuing so the"
     echo "    rest still get shimmed. Re-run 'mise install -y' later to retry; if it's"
     echo "    a GitHub rate limit (HTTP 403), set GITHUB_TOKEN first."
+    MISE_ISSUES="some mise tools failed to install"
   fi
 
   # Ensure shims (executables) are generated and linked
   mise reshim
 else
   echo "❌ Failed to install or locate Mise. Core CLI tools may be missing."
+  MISE_ISSUES="mise itself is missing"
 fi
 
 echo "========================================"
-echo "✅ Setup complete! Restart your terminal or run 'source ~/.profile && source ~/.bashrc'."
+if [ -n "$MISE_ISSUES" ]; then
+  echo "⚠️  Setup finished WITH WARNINGS: $MISE_ISSUES (see the messages above)."
+  echo "    Re-run 'mise install -y' to retry, then restart your terminal or run 'source ~/.profile && source ~/.bashrc'."
+else
+  echo "✅ Setup complete! Restart your terminal or run 'source ~/.profile && source ~/.bashrc'."
+fi
 echo "========================================"

@@ -67,6 +67,7 @@ A production-grade, cross-platform collection of dotfiles and environment config
 | ripgrep, fd, Python 3.12 | Linux |
 | Terraform, kubectl, Helm, AWS CLI | Container |
 | Neovim, Eza, FZF (disabled — use winget) | Windows |
+| Python, Node.js, `usage` (disabled — Python and Node.js come from `pkg`: mise has no Android build and would compile them from source; `usage` has no Android build) | Termux |
 
 ---
 
