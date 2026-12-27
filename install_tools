@@ -189,9 +189,18 @@ _install_linux_lifelines() {
 case "$PKG_MGR" in
 pkg)
   echo "📱 Termux detected. Installing system base..."
-  pkg update -y
+  # Upgrade, not just update: the repo rolls, and installing into a stale base breaks binaries (see setup's ensure_tool).
+  # --force-confold: keep existing config files rather than stopping at dpkg's prompt (pkg passes args to apt).
+  pkg upgrade -y -o Dpkg::Options::=--force-confold
   mapfile -t TERMUX_BASE < <(_read_manifest packages.termux)
   pkg install -y "${TERMUX_BASE[@]}"
+
+  # An earlier run may have fetched mise.run's glibc build, which cannot execute on Android and would
+  # shadow the pkg-installed mise (~/.local/bin comes first on PATH). Probe by running it.
+  if [ -x "$HOME/.local/bin/mise" ] && ! "$HOME/.local/bin/mise" --version >/dev/null 2>&1; then
+    echo "🧹 Removing the unusable ~/.local/bin/mise (glibc build); using Termux's mise package."
+    rm -f "$HOME/.local/bin/mise"
+  fi
 
   # Termux fallback: If mise struggles with ARM Android, install core natively
   if ! _has eza; then
