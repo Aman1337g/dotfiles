@@ -281,6 +281,28 @@ if [[ "$ENV_TYPE" =~ ^(linux|wsl|container)$ ]]; then
   fi
 fi
 
+# Termux has no fontconfig: it draws with exactly one file, ~/.termux/font.ttf. The Mono variant keeps
+# icon glyphs one cell wide, which a terminal grid needs. An existing font is kept once as font.ttf.bak.
+if [ "$ENV_TYPE" = "termux" ]; then
+  echo ""
+  echo "🔤 Applying JetBrainsMono Nerd Font to Termux..."
+  TERMUX_FONT_SRC="$DOTFILES_DIR/fonts/.local/share/fonts/JetBrainsMonoNerdFontMono-Regular.ttf"
+  TERMUX_FONT_DST="$HOME/.termux/font.ttf"
+  mkdir -p "$HOME/.termux"
+  if cmp -s "$TERMUX_FONT_SRC" "$TERMUX_FONT_DST"; then
+    echo "✅ Font already applied."
+  else
+    if [ -f "$TERMUX_FONT_DST" ] && [ ! -e "$TERMUX_FONT_DST.bak" ]; then
+      cp "$TERMUX_FONT_DST" "$TERMUX_FONT_DST.bak"
+    fi
+    if cp "$TERMUX_FONT_SRC" "$TERMUX_FONT_DST"; then
+      termux-reload-settings || echo "⚠️ termux-reload-settings failed; restart Termux to load the font."
+    else
+      echo "⚠️ Could not copy $TERMUX_FONT_SRC to $TERMUX_FONT_DST; font not applied."
+    fi
+  fi
+fi
+
 echo "========================================"
 echo "✨ Bootstrap Complete! Restart your terminal to see the magic."
 echo "========================================"
