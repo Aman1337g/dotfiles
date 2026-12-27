@@ -17,3 +17,7 @@ ripgrep
 fd
 fastfetch
 yazi
+# mise.run's glibc build cannot execute on Android ("required file not found"), so use Termux's own build.
+mise
+# termux-clipboard-set (used by `crp`); also needs the Termux:API Android app.
+termux-api
