@@ -93,8 +93,9 @@ fi
 unset -f _append_path
 
 # --- Load Bashrc if interactive ---
-# (Ensures aliases and prompt load for login shells)
-if [ -n "$BASH_VERSION" ] && [ -f "$HOME/.bashrc" ]; then
+# (Ensures aliases and prompt load for login shells). Skipped when .bashrc itself sourced this file:
+# it is already running, and sourcing it back made the whole of .bashrc run twice.
+if [ -n "$BASH_VERSION" ] && [ -z "${_BASHRC_SOURCING_PROFILE:-}" ] && [ -f "$HOME/.bashrc" ]; then
   export PROFILE_LOADED=1
   . "$HOME/.bashrc"
 fi

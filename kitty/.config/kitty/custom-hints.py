@@ -16,7 +16,7 @@ from kitty.clipboard import (
 RE_PATH = (
     r'(?=[ \t\n]|"|\(|\[|<|\')?'
     '(~/|/)?'
-    '([-a-zA-Z0-9_+-,.]+/[^ \t\n\r|:"\'$%&)>\]]*)'
+    '([-a-zA-Z0-9_+-,.]+/[^ \t\n\r|:"\'$%&)>\\]]*)'
 )
 
 RE_URL = (r"(https?://|git@|git://|ssh://|s*ftp://|file:///)"

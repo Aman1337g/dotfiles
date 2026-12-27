@@ -1,7 +1,9 @@
 # Safely load .profile variables ONLY once to prevent infinite PATH growth
 if [ -z "$PROFILE_LOADED" ] && [ -f "$HOME/.profile" ]; then
   export PROFILE_LOADED=1
+  _BASHRC_SOURCING_PROFILE=1 # .profile ends by sourcing this file; this tells it not to
   source "$HOME/.profile"
+  unset _BASHRC_SOURCING_PROFILE
 fi
 
 # ── Startup profiler (set BASH_PROFILE=1 in env to enable) ──────────────────
@@ -323,12 +325,15 @@ else
   if command -v zoxide >/dev/null 2>&1; then
     _zoxide_cache="$HOME/.cache/zoxide-init.bash"
     _zoxide_bin="$(command -v zoxide)"
-    if [ ! -f "$_zoxide_cache" ] || [ "$_zoxide_bin" -nt "$_zoxide_cache" ]; then
+    if [ ! -s "$_zoxide_cache" ] || [ "$_zoxide_bin" -nt "$_zoxide_cache" ]; then
       mkdir -p "$HOME/.cache"
-      zoxide init --cmd cd bash >|"$_zoxide_cache"
+      # A failed init (disk full, unwritable ~/.cache) must not leave an empty cache that is never regenerated.
+      zoxide init --cmd cd bash >|"$_zoxide_cache" || rm -f -- "$_zoxide_cache"
     fi
-    source "$_zoxide_cache"
-    bind -x '"\C-f": cdi' 2>/dev/null
+    if [ -s "$_zoxide_cache" ]; then
+      source "$_zoxide_cache"
+      bind -x '"\C-f": cdi' 2>/dev/null
+    fi
     unset _zoxide_cache _zoxide_bin
   fi
   _bench "zoxide init"
