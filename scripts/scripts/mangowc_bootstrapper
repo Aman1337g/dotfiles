@@ -18,6 +18,17 @@ require_root() {
   fi
 }
 
+confirm_testing() {
+  local choice
+  if [[ ! -r /dev/tty ]]; then
+    echo "A terminal prompt is required before switching Debian to testing." >&2
+    return 1
+  fi
+
+  read -r -p "Switch to Debian testing repositories and upgrade the system? [y/N] " choice </dev/tty || choice=""
+  [[ "$choice" =~ ^[Yy]$ ]]
+}
+
 run_as_user() {
   if [[ "$REAL_USER" == "root" ]]; then
     "$@"
@@ -130,6 +141,10 @@ build_mango() {
 
 main() {
   require_root
+  if ! confirm_testing; then
+    log "Cancelled; Debian testing repositories were not enabled."
+    exit 1
+  fi
   write_testing_sources
   apt_update_upgrade
   install_packages

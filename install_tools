@@ -14,11 +14,13 @@ echo "========================================"
 # --- Argument Parsing ---
 ENV_TYPE=""
 INSTALL_GUI=false
+AUTO_MODE=false
 
 while [[ "$#" -gt 0 ]]; do
   case $1 in
   --env=*) ENV_TYPE="${1#*=}" ;;
   --gui) INSTALL_GUI=true ;;
+  --auto) AUTO_MODE=true ;;
   esac
   shift
 done
@@ -114,6 +116,17 @@ EOF
       _sudo mv /etc/apt/sources.list.disabled-by-dotfiles /etc/apt/sources.list
     fi
   fi
+}
+
+_confirm_debian_testing() {
+  local choice
+  if [ "$AUTO_MODE" = true ] || [ ! -t 0 ] || [ ! -r /dev/tty ]; then
+    echo "ℹ️  Debian testing repositories are disabled by default; skipping the testing upgrade."
+    return 1
+  fi
+
+  read -r -p "Use Debian testing repositories and run a full system upgrade? [y/N] " choice </dev/tty || choice=""
+  [[ "$choice" =~ ^[Yy]$ ]]
 }
 
 # bookworm -> testing skips a release: nothing in testing Replaces bookworm's libcurl3-gnutls, so dpkg
@@ -215,14 +228,18 @@ brew)
 
 apt)
   echo "🐧 Debian-based system detected. Installing lifelines via apt..."
-  _debian_use_testing_sources
+  DEBIAN_TESTING=false
+  if _is_debian && _confirm_debian_testing; then
+    DEBIAN_TESTING=true
+    _debian_use_testing_sources
+  fi
   _sudo apt-get update -y
 
   # Jumping stable -> testing needs full-upgrade first (a targeted `apt-get install` can't
   # resolve the transitional renames), after clearing the one package full-upgrade can't replace.
   # Only when the testing sources are in place: if the switch was rolled back (testing unreachable),
   # removing libcurl3-gnutls would take git with it on stable and the reinstall needs the same network.
-  if _is_debian && [ -f /etc/apt/sources.list.d/debian-testing.sources ]; then
+  if [ "$DEBIAN_TESTING" = true ] && [ -f /etc/apt/sources.list.d/debian-testing.sources ]; then
     _debian_drop_obsolete_libcurl
     # Best effort: a corporate mirror can list new packages but answer 403 for their .debs until they
     # clear a cooldown. apt then stops before touching dpkg, so the system stays consistent; warn and
