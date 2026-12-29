@@ -32,7 +32,7 @@ jobs:
       - name: define fixture tests
         run: bash tests/define-fixtures.sh
 
-  # The bootstrap job moves Debian to testing (newer tmux), so check the oldest tmux we claim on its own.
+  # Keep a check against Debian 12's stock tmux, the oldest version we claim to support.
   tmux-oldest:
     needs: shellcheck
     runs-on: ubuntu-latest
